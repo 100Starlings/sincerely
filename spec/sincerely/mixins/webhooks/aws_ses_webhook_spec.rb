@@ -12,6 +12,25 @@ RSpec.describe 'AwsSesWebhook' do
     end
   end
 
+  describe 'overriding in the including controller' do
+    let(:controller_class) do
+      Class.new(ActionController::API) do
+        include Sincerely::Mixins::Webhooks::AwsSesEvents
+
+        private
+
+        def delivery_options = super.merge(topic_arn: 'arn:custom')
+      end
+    end
+
+    it 'lets the controller call super from its own methods' do
+      allow(Sincerely).to receive(:config)
+        .and_return(instance_double(Sincerely::SincerelyConfig, delivery_methods: nil))
+
+      expect(controller_class.new.send(:delivery_options)).to eq(topic_arn: 'arn:custom')
+    end
+  end
+
   describe 'create' do
     subject(:create) { webhook_controller.create }
 
