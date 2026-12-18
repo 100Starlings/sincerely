@@ -25,11 +25,22 @@ end
 
 Rails.application.initialize!
 
+# Off by default; the host ApplicationController below turns it back on, as host apps do.
+ActionController::Base.allow_forgery_protection = false
+
+require 'support/application_controller'
+require 'support/aws_ses_webhook_controller'
+require 'support/api_aws_ses_webhook_controller'
+require 'support/overriding_aws_ses_webhook_controller'
+require 'support/delegating_aws_ses_webhook_controller'
+
 Rails.application.routes.draw do
   mount Sincerely::Engine => '/sincerely'
+  post '/aws_ses_webhook', to: 'aws_ses_webhook#create'
+  post '/api_aws_ses_webhook', to: 'api_aws_ses_webhook#create'
+  post '/overriding_aws_ses_webhook', to: 'overriding_aws_ses_webhook#create'
+  post '/delegating_aws_ses_webhook', to: 'delegating_aws_ses_webhook#receive'
 end
-
-ActionController::Base.allow_forgery_protection = false
 
 require 'rspec/rails'
 require 'database_cleaner/active_record'

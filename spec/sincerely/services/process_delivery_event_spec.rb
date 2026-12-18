@@ -5,6 +5,13 @@ require 'rails_helper'
 # rubocop:disable RSpec/MultipleMemoizedHelpers
 # rubocop:disable Rails/TimeZone
 describe Sincerely::Services::ProcessDeliveryEvent do
+  # The common attributes come from the lets; the rest of the event contract answers nil unless given.
+  def event_double(**attributes)
+    common = { event_type:, message_id:, recipient:, timestamp:, delivery_system: }
+    instance_double(Sincerely::Services::Events::BaseEvent,
+                    Sincerely::Services::Events::BaseEvent::CONTRACT.index_with(nil).merge(common, attributes))
+  end
+
   describe '.call' do
     subject(:process) { described_class.call(event:) }
 
@@ -15,9 +22,7 @@ describe Sincerely::Services::ProcessDeliveryEvent do
     let(:delivery_system) { 'aws_ses2' }
     let(:notification) { Notification.create(recipient:, notification_type: 'email', message_id:) }
     let(:options) { { 'userAgent' => 'agent' } }
-    let(:event) do
-      double(:event, event_type:, message_id:, recipient:, timestamp:, options: nil, delivery_system:) # rubocop:disable RSpec/VerifiedDoubles
-    end
+    let(:event) { event_double }
     let(:failures) { [] }
 
     around do |example|
@@ -68,8 +73,8 @@ describe Sincerely::Services::ProcessDeliveryEvent do
     context 'when bounce event' do
       let(:event_type) { 'bounce' }
       let(:event) do
-        double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options:, # rubocop:disable RSpec/VerifiedDoubles
-                       delivery_event_type: 'Permanent', delivery_event_subtype: 'General')
+        event_double(options:, delivery_event_type: 'Permanent', delivery_event_subtype: 'General',
+                     failure_reason: 'Permanent / General')
       end
 
       it 'updates the status and keeps the bounce type as the reason' do
@@ -124,23 +129,22 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         end
       end
 
-      context 'with a diagnostic code' do
-        let(:options) { { diagnostic_code: 'smtp; 550 5.1.1 user unknown' } }
+      context 'without a failure reason' do
+        let(:event) { event_double }
 
-        it 'keeps the diagnostic code as the reason' do
-          expect(notification.reload.error_message).to eq('smtp; 550 5.1.1 user unknown')
+        it 'still bounces the notification, without a reason' do
+          expect(notification.reload).to have_attributes(bounced?: true, error_message: nil)
         end
       end
 
-      context 'with a blank diagnostic code and bounce type' do
-        let(:options) { { diagnostic_code: '' } }
-        let(:event) do
-          double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options:, # rubocop:disable RSpec/VerifiedDoubles
-                         delivery_event_type: '', delivery_event_subtype: '')
+      context 'with a blank failure reason' do
+        let(:event) { event_double(failure_reason: '') }
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:, error_message: 'earlier error')
         end
 
-        it 'keeps no reason' do
-          expect(notification.reload.error_message).to be_nil
+        it 'keeps the error message the notification already had' do
+          expect(notification.reload).to have_attributes(bounced?: true, error_message: 'earlier error')
         end
       end
     end
@@ -150,10 +154,7 @@ describe Sincerely::Services::ProcessDeliveryEvent do
       let(:notification) do
         Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'delivered')
       end
-      let(:event) do
-        double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options: nil, # rubocop:disable RSpec/VerifiedDoubles
-                       ip_address: nil, user_agent: 'agent', link: nil, feedback_type: 'abuse')
-      end
+      let(:event) { event_double(user_agent: 'agent', feedback_type: 'abuse', failure_reason: 'abuse') }
 
       it 'updates the status and keeps the feedback type as the reason' do
         expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
@@ -198,10 +199,6 @@ describe Sincerely::Services::ProcessDeliveryEvent do
 
     context 'when delivery event' do
       let(:event_type) { 'delivery' }
-      let(:event) do
-        double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options: nil, # rubocop:disable RSpec/VerifiedDoubles
-                       delivery_event_type: nil, delivery_event_subtype: nil)
-      end
 
       it 'updates the status' do
         expect(notification.reload.delivered?).to be true
@@ -218,10 +215,7 @@ describe Sincerely::Services::ProcessDeliveryEvent do
     end
 
     context 'when reject event' do
-      let(:event) do
-        instance_double(Sincerely::Services::Events::AwsSesRejectEvent,
-                        event_type:, message_id:, rejection_reason: 'rejected')
-      end
+      let(:event) { event_double(failure_reason: 'rejected') }
       let(:event_type) { 'reject' }
 
       it 'updates the status' do
@@ -234,10 +228,7 @@ describe Sincerely::Services::ProcessDeliveryEvent do
       let(:notification) do
         Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'delivered')
       end
-      let(:event) do
-        double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options: nil, # rubocop:disable RSpec/VerifiedDoubles
-                       ip_address: 'IP', user_agent: 'agent', link: nil, feedback_type: nil)
-      end
+      let(:event) { event_double(ip_address: 'IP', user_agent: 'agent') }
 
       it 'updates the status' do
         expect(notification.reload.opened?).to be true
@@ -265,10 +256,7 @@ describe Sincerely::Services::ProcessDeliveryEvent do
       let(:notification) do
         Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'delivered')
       end
-      let(:event) do
-        double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options: nil, # rubocop:disable RSpec/VerifiedDoubles
-                       ip_address: 'IP', user_agent: 'agent', link: 'link', feedback_type: nil)
-      end
+      let(:event) { event_double(ip_address: 'IP', user_agent: 'agent', link: 'link') }
 
       it 'updates the status' do
         expect(notification.reload.clicked?).to be true
@@ -284,10 +272,7 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         let(:long_link) { "https://example.com/welcome?#{'utm_source=newsletter&' * 15}" }
         let(:long_user_agent) { 'Mozilla/5.0 (compatible) ' * 15 }
         let(:options) { { 'url' => long_link } }
-        let(:event) do
-          double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options:, # rubocop:disable RSpec/VerifiedDoubles
-                         ip_address: 'IP', user_agent: long_user_agent, link: long_link, feedback_type: nil)
-        end
+        let(:event) { event_double(options:, ip_address: 'IP', user_agent: long_user_agent, link: long_link) }
 
         it 'truncates the strings of string columns to the column limit' do
           expect(Sincerely::EngagementEvent.first)

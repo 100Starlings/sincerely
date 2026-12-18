@@ -3,15 +3,8 @@
 module Sincerely
   module Services
     module Events
-      class AwsSesDeliveryEvent < AwsSesEvent
-        def delivery_event_type
-          nil
-        end
-
-        def delivery_event_subtype
-          nil
-        end
-      end
+      # A delivery carries only the fields every SES event has.
+      class AwsSesDeliveryEvent < AwsSesEvent; end
     end
   end
 end

@@ -7,6 +7,10 @@ module Sincerely
         def rejection_reason
           event.dig('reject', 'reason')
         end
+
+        def failure_reason
+          rejection_reason
+        end
       end
     end
   end

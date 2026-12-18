@@ -10,6 +10,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 - Open, click and complaint events also move a notification out of `accepted`: they imply the email was delivered, and the delivery event may arrive late or not be published at all. A complaint received that way now records its reason and instruments `delivery_failed.sincerely`.
 - The SES webhook logs the SNS payload at debug level instead of info, as it holds recipients' email addresses and IPs.
+- `Sincerely::Mixins::NotificationModel` and `Sincerely::Mixins::Webhooks::AwsSesEvents` define their methods in the concern instead of its `included` block, so the including model or controller can override them and call `super`.
 - The generated notifications migrations index `message_id`, which every delivery event looks the notification up by. Existing installations should add the index themselves (see README).
 
 ### Fixed
@@ -18,6 +19,7 @@ All notable changes to this project will be documented in this file.
 - Event values longer than their column, such as a link with tracking parameters or a long user agent, are truncated to the column's limit instead of failing the insert on MySQL.
 - The SES webhook answers 403 instead of raising when the email delivery method or its options are not configured, and it can be included in a controller without CSRF protection, such as an `ActionController::API` one.
 - `delivery_options_hash` stringifies nested keys, so attachments added to `delivery_options` in place with symbol keys no longer break the delivery.
+- An SES bounce event without `bouncedRecipients` no longer raises: its bounce type and subtype become the reason.
 
 ## [2.0.0] - 2026-12-18
 
