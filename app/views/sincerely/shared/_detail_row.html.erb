@@ -1,0 +1,5 @@
+<%# A labelled row of a details card. Takes the value as a local, or as a block for markup. %>
+<div class="detail-row">
+  <span class="detail-label"><%= label %></span>
+  <span class="detail-value"><%= local_assigns.key?(:value) ? value : yield %></span>
+</div>
