@@ -134,6 +134,28 @@ RSpec.describe 'AwsSesWebhook' do
         expect(webhook_controller.logger).to have_received(:debug)
       end
 
+      context 'with an SES event in the message, as SNS sends it' do
+        let(:params) do
+          {
+            'Type' => 'Notification',
+            'TopicArn' => topic_arn,
+            'Message' => { 'eventType' => 'Delivery', 'mail' => { 'messageId' => 'msg-1' } }.to_json
+          }
+        end
+
+        it 'logs the parsed payload' do
+          expect(webhook_controller.logger).to have_received(:debug) do |&message|
+            expect(message.call).to include('msg-1')
+          end
+        end
+
+        it 'builds the event from the same parsed payload' do
+          expect(Sincerely::Services::ProcessDeliveryEvent).to have_received(:call) do |event:|
+            expect(event.event).to be(webhook_controller.send(:event_payload))
+          end
+        end
+      end
+
       context 'when the TopicArn is not the configured one' do
         let(:params) do
           {
