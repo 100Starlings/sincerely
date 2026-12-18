@@ -49,7 +49,7 @@ module Sincerely
 
       def simple_content
         {
-          subject: { data: subject },
+          subject: { data: notification.render_subject },
           body: {
             html: { data: notification.render_content(:html) },
             text: { data: notification.render_content(:text) }
@@ -65,7 +65,7 @@ module Sincerely
         message = Mail.new
         message.from = template.sender
         message.to = notification.recipient
-        message.subject = subject
+        message.subject = notification.render_subject
 
         cid_by_variable = attach_inline_images(message)
         text_body = notification.render_content(:text, cid_by_variable)
@@ -89,11 +89,6 @@ module Sincerely
           }.compact
           cid_by_variable[attachment['variable']] = message.attachments[attachment['filename']].url
         end
-      end
-
-      def subject
-        raw_subject = notification.delivery_options_hash.fetch('subject', nil) || template.subject || ''
-        template.renderer.render(raw_subject, notification.delivery_options_hash)
       end
 
       def update_notification(response)

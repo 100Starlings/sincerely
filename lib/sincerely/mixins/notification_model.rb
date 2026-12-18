@@ -80,6 +80,12 @@ module Sincerely
           template.render(content_type, options.merge('template_data' => merged_template_data))
         end
 
+        # The delivery options' subject wins over the template's; both can use the template_data variables.
+        def render_subject
+          options = delivery_options_hash
+          template.renderer.render(options['subject'] || template.subject || '', options)
+        end
+
         # Deep, so nested keys (attachments, template_data) are strings even when the options were
         # changed in place: an assignment goes through the JSON coder, an in-place change does not.
         def delivery_options_hash

@@ -230,6 +230,30 @@ RSpec.describe 'NotificationModel' do
     end
   end
 
+  describe '#render_subject' do
+    let(:template) { Sincerely::Templates::EmailLiquidTemplate.create(name: 'welcome', subject: 'Welcome {{ name }}') }
+
+    def notification_with(delivery_options)
+      Notification.new(recipient: 'recipient', notification_type: 'email', template:, delivery_options:)
+    end
+
+    it "renders the template's subject with the template data" do
+      expect(notification_with(template_data: { name: 'Jane' }).render_subject).to eq('Welcome Jane')
+    end
+
+    it "prefers the delivery options' subject" do
+      notification = notification_with(subject: 'Hi {{ name }}', template_data: { name: 'Jane' })
+
+      expect(notification.render_subject).to eq('Hi Jane')
+    end
+
+    it 'is empty without any subject' do
+      template.update!(subject: nil)
+
+      expect(notification_with({}).render_subject).to eq('')
+    end
+  end
+
   describe '#render_content' do
     subject(:render_content) { model.render_content(content_type) }
 
