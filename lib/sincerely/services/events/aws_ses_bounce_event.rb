@@ -13,7 +13,7 @@ module Sincerely
         end
 
         def options
-          bounced_recipient = event.dig('bounce', 'bouncedRecipients')[0]
+          bounced_recipient = event.dig('bounce', 'bouncedRecipients')&.first
           {
             action: bounced_recipient&.dig('action'),
             status: bounced_recipient&.dig('status'),

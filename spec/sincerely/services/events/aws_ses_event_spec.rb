@@ -42,6 +42,17 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
       expect(aws_ses_event.failure_reason).to eq('smtp; 550 5.1.1 user unknown')
     end
 
+    context 'without bounced recipients' do
+      before { event['bounce'].delete('bouncedRecipients') }
+
+      it 'gives the bounce type and subtype as the failure reason' do
+        expect(aws_ses_event).to have_attributes(
+          options: { action: nil, status: nil, diagnostic_code: nil },
+          failure_reason: 'Permanent / General'
+        )
+      end
+    end
+
     context 'without a diagnostic code or bounce type' do
       before do
         event['bounce']['bouncedRecipients'].first.delete('diagnosticCode')

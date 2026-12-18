@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 - Event values longer than their column, such as a link with tracking parameters or a long user agent, are truncated to the column's limit instead of failing the insert on MySQL.
 - The SES webhook answers 403 instead of raising when the email delivery method or its options are not configured, and it can be included in a controller without CSRF protection, such as an `ActionController::API` one.
 - `delivery_options_hash` stringifies nested keys, so attachments added to `delivery_options` in place with symbol keys no longer break the delivery.
+- An SES bounce event without `bouncedRecipients` no longer raises: its bounce type and subtype become the reason.
 
 ## [2.0.0] - 2026-12-18
 
