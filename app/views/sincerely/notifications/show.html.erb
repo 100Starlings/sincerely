@@ -17,6 +17,9 @@
       <%= render 'sincerely/shared/detail_row', label: 'Status' do %>
         <span class="badge badge-<%= @notification.delivery_state %>"><%= @notification.delivery_state.humanize %></span>
       <% end %>
+      <% if @notification.error_message.present? %>
+        <%= render 'sincerely/shared/detail_row', label: 'Error', value: @notification.error_message %>
+      <% end %>
       <%= render 'sincerely/shared/detail_row', label: 'Recipient', value: @notification.recipient %>
       <%= render 'sincerely/shared/detail_row', label: 'Type' do %>
         <span class="badge"><%= @notification.notification_type %></span>
