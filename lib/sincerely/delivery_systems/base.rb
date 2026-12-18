@@ -6,12 +6,12 @@ module Sincerely
     # send_message, which sends the notification and returns the provider's message id.
     class Base
       class << self
-        def call(notification:, options: {})
+        def call(notification:, options: nil)
           new(notification:, options:).deliver
         end
       end
 
-      def initialize(notification:, options:)
+      def initialize(notification:, options: nil)
         @notification = notification
         @template = notification.template
         @options = (options || {}).symbolize_keys

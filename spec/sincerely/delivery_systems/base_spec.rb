@@ -14,6 +14,14 @@ RSpec.describe Sincerely::DeliverySystems::Base do
     end
   end
 
+  describe '.new' do
+    it 'takes the options as optional, like .call' do
+      delivery_system.new(notification:).deliver
+
+      expect(notification.reload.message_id).to eq('provider-message-id')
+    end
+  end
+
   describe '.call' do
     it 'records the message id the subclass sends, its delivery system and when it was sent' do
       delivery_system.call(notification:, options: nil)
@@ -21,6 +29,12 @@ RSpec.describe Sincerely::DeliverySystems::Base do
       expect(notification.reload).to have_attributes(
         message_id: 'provider-message-id', delivery_system: 'test_provider', sent_at: be_present
       )
+    end
+
+    it 'works without options' do
+      delivery_system.call(notification:)
+
+      expect(notification.reload.message_id).to eq('provider-message-id')
     end
 
     it 'requires subclasses to implement send_message' do
