@@ -39,6 +39,12 @@ RSpec.describe Sincerely::Generators::MigrationGenerator, type: :generator do
       end
     end
 
+    it 'indexes the notifications by message id, which every delivery event looks them up by' do
+      assert_migration("db/migrate/create_#{name.pluralize}.rb") do |migration|
+        expect(migration).to include('add_index :notifications, :message_id')
+      end
+    end
+
     it 'creates the model file' do
       assert_file("app/models/#{name}.rb") do |content|
         expect(content).to match(/Notification/)
@@ -65,6 +71,12 @@ RSpec.describe Sincerely::Generators::MigrationGenerator, type: :generator do
     it 'create the migration file to update the right content' do
       assert_migration("db/migrate/update_#{name.pluralize}.rb") do |migration|
         expect(migration).to match(/add_column/)
+      end
+    end
+
+    it 'indexes the notifications by message id' do
+      assert_migration("db/migrate/update_#{name.pluralize}.rb") do |migration|
+        expect(migration).to include('add_index :notifications, :message_id')
       end
     end
 

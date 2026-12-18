@@ -17,5 +17,6 @@ class Create<%= class_name.pluralize %> < ActiveRecord::Migration<%= migration_v
     end
 
     add_index :<%= table_name %>, :recipient
+    add_index :<%= table_name %>, :message_id
   end
 end
