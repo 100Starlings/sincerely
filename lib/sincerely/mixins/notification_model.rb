@@ -10,6 +10,7 @@ module Sincerely
     module NotificationModel
       extend ActiveSupport::Concern
 
+      # Only macros here; the length comes from the state machine.
       included do # rubocop:disable Metrics/BlockLength
         include AASM
         include DeliveryFailureEvent
@@ -73,43 +74,43 @@ module Sincerely
             transitions to: :clicked, from: %i[accepted delivered opened]
           end
         end
+      end
 
-        def render_content(content_type, extra_template_data = {})
-          options = delivery_options_hash
-          merged_template_data = (options['template_data'] || {}).merge(extra_template_data.stringify_keys)
-          template.render(content_type, options.merge('template_data' => merged_template_data))
-        end
+      def render_content(content_type, extra_template_data = {})
+        options = delivery_options_hash
+        merged_template_data = (options['template_data'] || {}).merge(extra_template_data.stringify_keys)
+        template.render(content_type, options.merge('template_data' => merged_template_data))
+      end
 
-        # The delivery options' subject wins over the template's; both can use the template_data variables.
-        def render_subject
-          options = delivery_options_hash
-          template.renderer.render(options['subject'] || template.subject || '', options)
-        end
+      # The delivery options' subject wins over the template's; both can use the template_data variables.
+      def render_subject
+        options = delivery_options_hash
+        template.renderer.render(options['subject'] || template.subject || '', options)
+      end
 
-        # Deep, so nested keys (attachments, template_data) are strings even when the options were
-        # changed in place: an assignment goes through the JSON coder, an in-place change does not.
-        def delivery_options_hash
-          delivery_options&.deep_stringify_keys || {}
-        end
+      # Deep, so nested keys (attachments, template_data) are strings even when the options were
+      # changed in place: an assignment goes through the JSON coder, an in-place change does not.
+      def delivery_options_hash
+        delivery_options&.deep_stringify_keys || {}
+      end
 
-        def deliver
-          raise StandardError, "Delivery method not configured for #{notification_type}." if delivery_method.blank?
+      def deliver
+        raise StandardError, "Delivery method not configured for #{notification_type}." if delivery_method.blank?
 
-          increment!(:delivery_attempts) # rubocop:disable Rails/SkipsModelValidations
-          call_delivery_method
-        end
+        increment!(:delivery_attempts) # rubocop:disable Rails/SkipsModelValidations
+        call_delivery_method
+      end
 
-        private
+      private
 
-        def delivery_method
-          @delivery_method ||= Sincerely.config.delivery_methods&.fetch(notification_type, {})
-        end
+      def delivery_method
+        @delivery_method ||= Sincerely.config.delivery_methods&.fetch(notification_type, {})
+      end
 
-        def call_delivery_method
-          class_name, options = delivery_method.values_at('delivery_system', 'options')
-          klass = class_name.constantize
-          klass.call(notification: self, options:)
-        end
+      def call_delivery_method
+        class_name, options = delivery_method.values_at('delivery_system', 'options')
+        klass = class_name.constantize
+        klass.call(notification: self, options:)
       end
     end
   end
