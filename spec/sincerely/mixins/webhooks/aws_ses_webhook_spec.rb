@@ -5,6 +5,13 @@ require 'spec_helper'
 RSpec.describe 'AwsSesWebhook' do
   let(:webhook_controller) { AwsSesWebhookController.new }
 
+  describe 'inclusion' do
+    it 'can be included in a controller without CSRF protection' do
+      expect { Class.new(ActionController::API) { include Sincerely::Mixins::Webhooks::AwsSesEvents } }
+        .not_to raise_error
+    end
+  end
+
   describe 'create' do
     subject(:create) { webhook_controller.create }
 

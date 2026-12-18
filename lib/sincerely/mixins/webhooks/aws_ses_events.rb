@@ -13,7 +13,9 @@ module Sincerely
         extend ActiveSupport::Concern
 
         included do # rubocop:disable Metrics/BlockLength
-          skip_before_action :verify_authenticity_token, only: [:create]
+          # raise: false, so the mixin can be included in a controller without CSRF protection
+          # (an ActionController::API one, for instance), where the callback does not exist.
+          skip_before_action :verify_authenticity_token, only: [:create], raise: false
 
           def create
             verifier.authenticate!(request.raw_post)
