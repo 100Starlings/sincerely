@@ -49,6 +49,7 @@ RSpec.describe 'AwsSesWebhook' do
 
       allow(webhook_controller).to receive(:render)
       allow(webhook_controller).to receive(:head)
+      allow(webhook_controller).to receive(:logger).and_return(instance_spy(Logger))
       allow(webhook_controller.request).to receive(:raw_post).and_return(params.to_json)
     end
 
@@ -126,6 +127,11 @@ RSpec.describe 'AwsSesWebhook' do
       it 'calls ProcessDeliveryEvent' do
         expect(Sincerely::Services::ProcessDeliveryEvent)
           .to have_received(:call).with(event: instance_of(Sincerely::Services::Events::AwsSesEvent))
+      end
+
+      it 'logs the payload only at debug level' do
+        expect(webhook_controller.logger).not_to have_received(:info)
+        expect(webhook_controller.logger).to have_received(:debug)
       end
 
       context 'when the TopicArn is not the configured one' do

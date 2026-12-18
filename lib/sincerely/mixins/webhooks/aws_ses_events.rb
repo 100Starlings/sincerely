@@ -26,7 +26,8 @@ module Sincerely
             when 'SubscriptionConfirmation'
               confirm_subscription
             when 'Notification'
-              logger&.info event_payload # temporary log
+              # Debug only: the payload holds the recipients' email addresses and IPs.
+              logger&.debug { "[Sincerely] SNS notification: #{event_payload}" }
               event = Sincerely::Services::Events::AwsSesEvent.event_for(event_payload)
               Sincerely::Services::ProcessDeliveryEvent.call(event:)
             end
@@ -70,9 +71,12 @@ module Sincerely
             false
           end
 
+          # Memoized, as the debug log and the event both read it.
           def event_payload
+            return @event_payload if defined?(@event_payload)
+
             message = posted_message_body['Message']
-            JSON.parse(message) if message.present?
+            @event_payload = (JSON.parse(message) if message.present?)
           end
 
           # Empty when the email delivery method or its options are not configured, so the webhook
