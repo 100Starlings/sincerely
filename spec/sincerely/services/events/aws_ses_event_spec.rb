@@ -53,6 +53,14 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
       end
     end
 
+    context 'with a blank diagnostic code' do
+      before { event['bounce']['bouncedRecipients'].first['diagnosticCode'] = '' }
+
+      it 'gives the bounce type and subtype as the failure reason' do
+        expect(aws_ses_event.failure_reason).to eq('Permanent / General')
+      end
+    end
+
     context 'without a diagnostic code or bounce type' do
       before do
         event['bounce']['bouncedRecipients'].first.delete('diagnosticCode')
