@@ -25,8 +25,16 @@ end
 
 Rails.application.initialize!
 
+require 'support/application_controller'
+require 'support/aws_ses_webhook_controller'
+require 'support/api_aws_ses_webhook_controller'
+require 'support/overriding_aws_ses_webhook_controller'
+
 Rails.application.routes.draw do
   mount Sincerely::Engine => '/sincerely'
+  post '/aws_ses_webhook', to: 'aws_ses_webhook#create'
+  post '/api_aws_ses_webhook', to: 'api_aws_ses_webhook#create'
+  post '/overriding_aws_ses_webhook', to: 'overriding_aws_ses_webhook#create'
 end
 
 ActionController::Base.allow_forgery_protection = false

@@ -16,13 +16,12 @@ module Sincerely
           # raise: false, so the mixin can be included in a controller without CSRF protection
           # (an ActionController::API one, for instance), where the callback does not exist.
           skip_before_action :verify_authenticity_token, only: [:create], raise: false
+          # Checked before create, so a controller that overrides create still only gets genuine
+          # messages from the configured topic.
+          before_action :verify_sns_request, only: [:create]
         end
 
         def create
-          verifier.authenticate!(request.raw_post)
-
-          return head :forbidden unless trusted_topic?
-
           case sns_message_type
           when 'SubscriptionConfirmation' then confirm_subscription
           when 'Notification' then process_notification
@@ -32,6 +31,11 @@ module Sincerely
         end
 
         private
+
+        def verify_sns_request
+          verifier.authenticate!(request.raw_post)
+          head :forbidden unless trusted_topic?
+        end
 
         def verifier
           @verifier ||= Aws::SNS::MessageVerifier.new
