@@ -16,7 +16,7 @@ Sincerely is a versatile Ruby gem designed for creating, delivering and monitori
 11. [License](#license)
 
 ## Installation
-Sincerely 1.0 works with Rails 6.0 onwards. Run:
+Sincerely works with Rails 7.1 onwards. Run:
 ```bash
 bundle add sincerely
 ```
