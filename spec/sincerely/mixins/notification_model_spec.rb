@@ -56,6 +56,40 @@ RSpec.describe 'NotificationModel' do
     end
   end
 
+  describe '#error_message' do
+    it 'is truncated to the column limit' do
+      model = Notification.new(error_message: 'x' * 300)
+
+      expect(model.error_message.length).to eq(255)
+    end
+
+    it 'keeps nil' do
+      expect(Notification.new(error_message: nil).error_message).to be_nil
+    end
+
+    it 'turns a blank message into nil' do
+      expect(Notification.new(error_message: ' ').error_message).to be_nil
+    end
+
+    it 'turns a blank message longer than the column into nil' do
+      expect(Notification.new(error_message: ' ' * 300).error_message).to be_nil
+    end
+
+    context 'when the column has no limit' do
+      before do
+        column = Notification.columns_hash['error_message'].dup
+        allow(column).to receive(:limit).and_return(nil)
+        allow(Notification).to receive(:columns_hash).and_wrap_original do |original|
+          original.call.merge('error_message' => column)
+        end
+      end
+
+      it 'keeps the whole message' do
+        expect(Notification.new(error_message: 'x' * 300).error_message.length).to eq(300)
+      end
+    end
+  end
+
   describe '#render_content' do
     subject(:render_content) { model.render_content(content_type) }
 

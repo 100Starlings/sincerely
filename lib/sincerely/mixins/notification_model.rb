@@ -18,6 +18,13 @@ module Sincerely
         validates :recipient, presence: true
         validates :notification_type, inclusion: { in: %w[email sms push] }
 
+        normalizes :error_message, with: lambda { |message|
+          next if message.blank?
+
+          limit = columns_hash['error_message']&.limit
+          limit ? message.truncate(limit) : message
+        }
+
         aasm column: :delivery_state do # rubocop:disable Metrics/BlockLength
           state :draft, initial: true
           state :accepted
