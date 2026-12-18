@@ -21,26 +21,23 @@ module Sincerely
 
         case event_type.to_sym
         when :bounce
-          notification.set_bounced! if notification.may_set_bounced?
+          transition(:set_bounced)
           create_event
         when :complaint
-          notification.set_complained! if notification.may_set_complained?
+          transition(:set_complained)
           create_event
         when :delivery
-          notification.set_delivered! if notification.may_set_delivered?
+          transition(:set_delivered)
           create_event
         when :send
-          notification.set_accepted! if notification.may_set_accepted?
+          transition(:set_accepted)
         when :reject
-          if notification.may_set_rejected?
-            notification.set_rejected!
-            notification.update(error_message: event.rejection_reason)
-          end
+          transition(:set_rejected, error_message: event.rejection_reason)
         when :open
-          notification.set_opened! if notification.may_set_opened?
+          transition(:set_opened)
           create_event
         when :click
-          notification.set_clicked! if notification.may_set_clicked?
+          transition(:set_clicked)
           create_event
         end
       end
@@ -48,6 +45,13 @@ module Sincerely
       private
 
       attr_reader :event
+
+      def transition(event_name, **attributes)
+        return unless notification.aasm.may_fire_event?(event_name)
+
+        notification.assign_attributes(attributes)
+        notification.aasm.fire!(event_name)
+      end
 
       def create_event
         case event_type.to_sym
