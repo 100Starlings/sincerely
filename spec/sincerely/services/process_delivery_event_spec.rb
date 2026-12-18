@@ -159,6 +159,17 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
       end
 
+      context 'when the delivery event has not arrived yet' do
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'accepted')
+        end
+
+        it 'still marks it complained, keeping the reason and instrumenting delivery_failed' do
+          expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
+          expect(failures).to contain_exactly(a_hash_including(state: 'complained', reason: 'abuse'))
+        end
+      end
+
       context 'when the event record cannot be saved' do
         subject(:process) do
           described_class.call(event:)
@@ -230,6 +241,16 @@ describe Sincerely::Services::ProcessDeliveryEvent do
 
       it 'updates the status' do
         expect(notification.reload.opened?).to be true
+      end
+
+      context 'when the delivery event has not arrived yet' do
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'accepted')
+        end
+
+        it 'still marks it opened' do
+          expect(notification.reload.opened?).to be true
+        end
       end
 
       it 'creates an event record' do

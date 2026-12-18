@@ -37,7 +37,9 @@ module Sincerely
           # Terminal states: bounced, complained, rejected - no transitions allowed from these
           # Flow: draft -> accepted -> delivered -> opened -> clicked
           #                        \-> bounced (terminal)
-          #                        \-> complained (terminal from delivered/opened/clicked)
+          #                        \-> complained (terminal from accepted/delivered/opened/clicked)
+          # Opening, clicking or complaining implies the email was delivered, so those transitions
+          # also start from accepted: the delivery event may arrive late or not be published at all.
 
           event :set_accepted do
             transitions to: :accepted, from: [:draft]
@@ -56,7 +58,7 @@ module Sincerely
           end
 
           event :set_complained do
-            transitions to: :complained, from: %i[delivered opened clicked]
+            transitions to: :complained, from: %i[accepted delivered opened clicked]
           end
 
           event :set_delayed do
@@ -64,11 +66,11 @@ module Sincerely
           end
 
           event :set_opened do
-            transitions to: :opened, from: [:delivered]
+            transitions to: :opened, from: %i[accepted delivered]
           end
 
           event :set_clicked do
-            transitions to: :clicked, from: %i[delivered opened]
+            transitions to: :clicked, from: %i[accepted delivered opened]
           end
         end
 

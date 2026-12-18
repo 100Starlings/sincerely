@@ -54,6 +54,18 @@ RSpec.describe 'NotificationModel' do
       model.set_delivered!
       expect(model.reload.delivered?).to be true
     end
+
+    context 'when engagement arrives before the delivery event' do
+      before { model.set_accepted! }
+
+      { set_opened: 'opened', set_clicked: 'clicked', set_complained: 'complained' }.each do |event_name, state|
+        it "moves from accepted to #{state}" do
+          model.public_send(:"#{event_name}!")
+
+          expect(model.reload.delivery_state).to eq(state)
+        end
+      end
+    end
   end
 
   describe 'delivery failure event' do
