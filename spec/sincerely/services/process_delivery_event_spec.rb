@@ -41,14 +41,34 @@ describe Sincerely::Services::ProcessDeliveryEvent do
                        delivery_event_type: 'Permanent', delivery_event_subtype: 'General')
       end
 
-      it 'updates the status' do
-        expect(notification.reload.bounced?).to be true
+      it 'updates the status and keeps the bounce type as the reason' do
+        expect(notification.reload).to have_attributes(bounced?: true, error_message: 'Permanent / General')
       end
 
       it 'creates an event record' do
         expect(Sincerely::DeliveryEvent.first)
           .to(have_attributes(message_id:, delivery_system:, event_type:, recipient:, timestamp: timestamp_parsed,
                               options:, delivery_event_type: 'Permanent', delivery_event_subtype: 'General'))
+      end
+
+      context 'with a diagnostic code' do
+        let(:options) { { diagnostic_code: 'smtp; 550 5.1.1 user unknown' } }
+
+        it 'keeps the diagnostic code as the reason' do
+          expect(notification.reload.error_message).to eq('smtp; 550 5.1.1 user unknown')
+        end
+      end
+
+      context 'with a blank diagnostic code and bounce type' do
+        let(:options) { { diagnostic_code: '' } }
+        let(:event) do
+          double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options:, # rubocop:disable RSpec/VerifiedDoubles
+                         delivery_event_type: '', delivery_event_subtype: '')
+        end
+
+        it 'keeps no reason' do
+          expect(notification.reload.error_message).to be_nil
+        end
       end
     end
 
@@ -62,8 +82,8 @@ describe Sincerely::Services::ProcessDeliveryEvent do
                        ip_address: nil, user_agent: 'agent', link: nil, feedback_type: 'abuse')
       end
 
-      it 'updates the status' do
-        expect(notification.reload.complained?).to be true
+      it 'updates the status and keeps the feedback type as the reason' do
+        expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
       end
 
       it 'creates an event record' do

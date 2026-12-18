@@ -21,10 +21,10 @@ module Sincerely
 
         case event_type.to_sym
         when :bounce
-          transition(:set_bounced)
+          transition(:set_bounced, error_message: bounce_reason)
           create_event
         when :complaint
-          transition(:set_complained)
+          transition(:set_complained, error_message: event.feedback_type)
           create_event
         when :delivery
           transition(:set_delivered)
@@ -51,6 +51,11 @@ module Sincerely
 
         notification.assign_attributes(attributes)
         notification.aasm.fire!(event_name)
+      end
+
+      def bounce_reason
+        options[:diagnostic_code].presence ||
+          [event.delivery_event_type, event.delivery_event_subtype].compact_blank.join(' / ').presence
       end
 
       def create_event
