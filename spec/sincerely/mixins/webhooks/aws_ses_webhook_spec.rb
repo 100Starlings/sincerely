@@ -152,6 +152,15 @@ RSpec.describe 'AwsSesWebhook', type: :request do
 
         expect(response.parsed_body).to eq('message' => 'custom')
       end
+
+      it 'rejects an invalid signature before its own create' do
+        allow(verifier).to receive(:authenticate!).and_raise(Aws::SNS::MessageVerifier::VerificationError)
+
+        post_message('/overriding_aws_ses_webhook')
+
+        expect(response).not_to have_http_status(:ok)
+        expect(response.body).not_to include('{"message":"custom"}')
+      end
     end
 
     context 'when the overriding controller gets a message from another topic' do
