@@ -155,6 +155,14 @@ RSpec.describe 'Sincerely::TemplatesController', type: :request do
       expect(response.body).to include('Show Template')
       expect(response.body).to include('show@example.com')
     end
+
+    it 'renders each detail as a labelled row' do
+      get "/sincerely/templates/#{template.id}"
+
+      expect(response.body).to include('<span class="detail-label">Sender</span>')
+      expect(response.body).to include('<span class="detail-value">show@example.com</span>')
+      expect(response.body).to include(template.created_at.strftime('%b %d, %Y %H:%M'))
+    end
   end
 
   describe 'GET /sincerely/templates/:id/edit' do

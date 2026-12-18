@@ -5,6 +5,13 @@ require 'spec_helper'
 RSpec.describe 'AwsSesWebhook' do
   let(:webhook_controller) { AwsSesWebhookController.new }
 
+  describe 'inclusion' do
+    it 'can be included in a controller without CSRF protection' do
+      expect { Class.new(ActionController::API) { include Sincerely::Mixins::Webhooks::AwsSesEvents } }
+        .not_to raise_error
+    end
+  end
+
   describe 'create' do
     subject(:create) { webhook_controller.create }
 
@@ -42,6 +49,7 @@ RSpec.describe 'AwsSesWebhook' do
 
       allow(webhook_controller).to receive(:render)
       allow(webhook_controller).to receive(:head)
+      allow(webhook_controller).to receive(:logger).and_return(instance_spy(Logger))
       allow(webhook_controller.request).to receive(:raw_post).and_return(params.to_json)
     end
 
@@ -121,6 +129,33 @@ RSpec.describe 'AwsSesWebhook' do
           .to have_received(:call).with(event: instance_of(Sincerely::Services::Events::AwsSesEvent))
       end
 
+      it 'logs the payload only at debug level' do
+        expect(webhook_controller.logger).not_to have_received(:info)
+        expect(webhook_controller.logger).to have_received(:debug)
+      end
+
+      context 'with an SES event in the message, as SNS sends it' do
+        let(:params) do
+          {
+            'Type' => 'Notification',
+            'TopicArn' => topic_arn,
+            'Message' => { 'eventType' => 'Delivery', 'mail' => { 'messageId' => 'msg-1' } }.to_json
+          }
+        end
+
+        it 'logs the parsed payload' do
+          expect(webhook_controller.logger).to have_received(:debug) do |&message|
+            expect(message.call).to include('msg-1')
+          end
+        end
+
+        it 'builds the event from the same parsed payload' do
+          expect(Sincerely::Services::ProcessDeliveryEvent).to have_received(:call) do |event:|
+            expect(event.event).to be(webhook_controller.send(:event_payload))
+          end
+        end
+      end
+
       context 'when the TopicArn is not the configured one' do
         let(:params) do
           {
@@ -136,6 +171,24 @@ RSpec.describe 'AwsSesWebhook' do
 
         it 'responds with forbidden' do
           expect(webhook_controller).to have_received(:head).with(:forbidden)
+        end
+      end
+
+      {
+        'no delivery method is configured' => nil,
+        'the email delivery method has no options' =>
+          { 'email' => { 'delivery_system' => 'Sincerely::DeliverySystems::EmailAwsSes' } }
+      }.each do |description, delivery_methods|
+        context "when #{description}" do
+          let(:configured_delivery_methods) { instance_double(Sincerely::SincerelyConfig, delivery_methods:) }
+
+          it 'does not process the event' do
+            expect(Sincerely::Services::ProcessDeliveryEvent).not_to have_received(:call)
+          end
+
+          it 'responds with forbidden' do
+            expect(webhook_controller).to have_received(:head).with(:forbidden)
+          end
         end
       end
     end

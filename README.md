@@ -36,6 +36,15 @@ rails g sincerely:migration Notification
 rails db:migrate
 ```
 
+If your notifications table was created by an earlier version of the generator, add the index on `message_id` that delivery events look notifications up by:
+```ruby
+class AddMessageIdIndexToNotifications < ActiveRecord::Migration[7.1]
+  def change
+    add_index :notifications, :message_id
+  end
+end
+```
+
 3. If you want to enable event callbacks you need to run the `events` task to create the `sincerely_delivery_events` and `sincerely_engagements_events` tables and the `Sincerely::DeliveryEvent` and `Sincerely::EngagementEvent` models:
 ```bash
 rails g sincerely:events
@@ -147,6 +156,8 @@ notification.deliver
 * `opened`: notification is opened
 * `clicked`: notification is clicked
 * `complained`: notification is complained (ie when the recipient of your email marks your email as spam)
+
+`opened`, `clicked` and `complained` can also follow `accepted` directly: they imply the email was delivered, so the notification moves on even when the delivery event arrives late or is not published.
 
 Please note that the notification state is updated only if the event callback is configured. 
 

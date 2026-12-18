@@ -54,6 +54,18 @@ RSpec.describe 'NotificationModel' do
       model.set_delivered!
       expect(model.reload.delivered?).to be true
     end
+
+    context 'when engagement arrives before the delivery event' do
+      before { model.set_accepted! }
+
+      { set_opened: 'opened', set_clicked: 'clicked', set_complained: 'complained' }.each do |event_name, state|
+        it "moves from accepted to #{state}" do
+          model.public_send(:"#{event_name}!")
+
+          expect(model.reload.delivery_state).to eq(state)
+        end
+      end
+    end
   end
 
   describe 'delivery failure event' do
@@ -202,6 +214,19 @@ RSpec.describe 'NotificationModel' do
       it 'keeps the whole message' do
         expect(Notification.new(error_message: 'x' * 300).error_message.length).to eq(300)
       end
+    end
+  end
+
+  describe '#delivery_options_hash' do
+    it 'stringifies nested keys of options changed in place' do
+      model = Notification.new(delivery_options: {})
+      model.delivery_options[:attachments] = [{ variable: 'logo', filename: 'logo.png' }]
+
+      expect(model.delivery_options_hash).to eq('attachments' => [{ 'variable' => 'logo', 'filename' => 'logo.png' }])
+    end
+
+    it 'is an empty hash without delivery options' do
+      expect(Notification.new.delivery_options_hash).to eq({})
     end
   end
 

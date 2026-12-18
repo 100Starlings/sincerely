@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- The notification page shows the notification's `error_message`, the reason it failed.
+
+### Changed
+- Open, click and complaint events also move a notification out of `accepted`: they imply the email was delivered, and the delivery event may arrive late or not be published at all. A complaint received that way now records its reason and instruments `delivery_failed.sincerely`.
+- The SES webhook logs the SNS payload at debug level instead of info, as it holds recipients' email addresses and IPs.
+- The generated notifications migrations index `message_id`, which every delivery event looks the notification up by. Existing installations should add the index themselves (see README).
+
+### Fixed
+- The generated `sincerely.yml` includes `topic_arn`, read from `AWS_SNS_TOPIC_ARN`, which the SES webhook has required since 1.2.0, and reads the configuration set from `AWS_SES_CONFIGURATION_SET` instead of a `config_set` placeholder that SES would reject.
+- A delivery event without a message id no longer matches a notification that was not sent yet. Events without a type, or of a type Sincerely does not handle, are ignored before the notification is looked up.
+- Event values longer than their column, such as a link with tracking parameters or a long user agent, are truncated to the column's limit instead of failing the insert on MySQL.
+- The SES webhook answers 403 instead of raising when the email delivery method or its options are not configured, and it can be included in a controller without CSRF protection, such as an `ActionController::API` one.
+- `delivery_options_hash` stringifies nested keys, so attachments added to `delivery_options` in place with symbol keys no longer break the delivery.
+
 ## [2.0.0] - 2026-12-18
 
 ### Added

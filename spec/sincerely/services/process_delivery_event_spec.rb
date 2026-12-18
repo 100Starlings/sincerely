@@ -44,6 +44,27 @@ describe Sincerely::Services::ProcessDeliveryEvent do
       end
     end
 
+    context 'when the event has no message id' do
+      let(:message_id) { nil }
+      let(:event_type) { 'delivery' }
+
+      it 'does not touch the notifications not sent yet' do
+        expect(notification.reload).to be_draft
+        expect(Sincerely::DeliveryEvent.count).to eq(0)
+      end
+    end
+
+    { 'has no event type' => nil, 'has a type Sincerely does not handle' => 'unsub' }.each do |description, type|
+      context "when the event #{description}" do
+        let(:event_type) { type }
+
+        it 'ignores the event' do
+          expect(notification.reload).to be_draft
+          expect(Sincerely::EngagementEvent.count + Sincerely::DeliveryEvent.count).to eq(0)
+        end
+      end
+    end
+
     context 'when bounce event' do
       let(:event_type) { 'bounce' }
       let(:event) do
@@ -138,6 +159,17 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
       end
 
+      context 'when the delivery event has not arrived yet' do
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'accepted')
+        end
+
+        it 'still marks it complained, keeping the reason and instrumenting delivery_failed' do
+          expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
+          expect(failures).to contain_exactly(a_hash_including(state: 'complained', reason: 'abuse'))
+        end
+      end
+
       context 'when the event record cannot be saved' do
         subject(:process) do
           described_class.call(event:)
@@ -211,6 +243,16 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         expect(notification.reload.opened?).to be true
       end
 
+      context 'when the delivery event has not arrived yet' do
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'accepted')
+        end
+
+        it 'still marks it opened' do
+          expect(notification.reload.opened?).to be true
+        end
+      end
+
       it 'creates an event record' do
         expect(Sincerely::EngagementEvent.first)
           .to(have_attributes(message_id:, delivery_system:, event_type:, recipient:, timestamp: timestamp_parsed,
@@ -236,6 +278,26 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         expect(Sincerely::EngagementEvent.first)
           .to(have_attributes(message_id:, delivery_system:, recipient:, timestamp: Time.parse(timestamp),
                               ip_address: 'IP', user_agent: 'agent', link: 'link'))
+      end
+
+      context 'with values longer than their columns' do
+        let(:long_link) { "https://example.com/welcome?#{'utm_source=newsletter&' * 15}" }
+        let(:long_user_agent) { 'Mozilla/5.0 (compatible) ' * 15 }
+        let(:options) { { 'url' => long_link } }
+        let(:event) do
+          double(:event, event_type:, message_id:, recipient:, timestamp:, delivery_system:, options:, # rubocop:disable RSpec/VerifiedDoubles
+                         ip_address: 'IP', user_agent: long_user_agent, link: long_link, feedback_type: nil)
+        end
+
+        it 'truncates the strings of string columns to the column limit' do
+          expect(Sincerely::EngagementEvent.first)
+            .to have_attributes(link: long_link.truncate(255), user_agent: long_user_agent.truncate(255))
+        end
+
+        it 'keeps the options, the timestamp and the nils as they are' do
+          expect(Sincerely::EngagementEvent.first)
+            .to have_attributes(options: { 'url' => long_link }, timestamp: timestamp_parsed, feedback_type: nil)
+        end
       end
     end
   end

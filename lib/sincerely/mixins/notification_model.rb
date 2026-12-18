@@ -3,6 +3,7 @@
 require 'aasm'
 require 'active_support/concern'
 require_relative 'delivery_failure_event'
+require 'sincerely/column_limit'
 
 module Sincerely
   module Mixins
@@ -20,12 +21,7 @@ module Sincerely
         validates :recipient, presence: true
         validates :notification_type, inclusion: { in: %w[email sms push] }
 
-        normalizes :error_message, with: lambda { |message|
-          next if message.blank?
-
-          limit = columns_hash['error_message']&.limit
-          limit ? message.truncate(limit) : message
-        }
+        normalizes :error_message, with: ->(message) { ColumnLimit.fit(self, :error_message, message.presence) }
 
         aasm column: :delivery_state do # rubocop:disable Metrics/BlockLength
           state :draft, initial: true
@@ -41,7 +37,9 @@ module Sincerely
           # Terminal states: bounced, complained, rejected - no transitions allowed from these
           # Flow: draft -> accepted -> delivered -> opened -> clicked
           #                        \-> bounced (terminal)
-          #                        \-> complained (terminal from delivered/opened/clicked)
+          #                        \-> complained (terminal from accepted/delivered/opened/clicked)
+          # Opening, clicking or complaining implies the email was delivered, so those transitions
+          # also start from accepted: the delivery event may arrive late or not be published at all.
 
           event :set_accepted do
             transitions to: :accepted, from: [:draft]
@@ -60,7 +58,7 @@ module Sincerely
           end
 
           event :set_complained do
-            transitions to: :complained, from: %i[delivered opened clicked]
+            transitions to: :complained, from: %i[accepted delivered opened clicked]
           end
 
           event :set_delayed do
@@ -68,11 +66,11 @@ module Sincerely
           end
 
           event :set_opened do
-            transitions to: :opened, from: [:delivered]
+            transitions to: :opened, from: %i[accepted delivered]
           end
 
           event :set_clicked do
-            transitions to: :clicked, from: %i[delivered opened]
+            transitions to: :clicked, from: %i[accepted delivered opened]
           end
         end
 
@@ -82,8 +80,10 @@ module Sincerely
           template.render(content_type, options.merge('template_data' => merged_template_data))
         end
 
+        # Deep, so nested keys (attachments, template_data) are strings even when the options were
+        # changed in place: an assignment goes through the JSON coder, an in-place change does not.
         def delivery_options_hash
-          delivery_options&.stringify_keys || {}
+          delivery_options&.deep_stringify_keys || {}
         end
 
         def deliver
