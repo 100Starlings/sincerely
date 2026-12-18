@@ -2,32 +2,18 @@
 
 require 'aws-sdk-sesv2'
 require 'mail'
+require_relative 'base'
 
 module Sincerely
   module DeliverySystems
-    class EmailAwsSes
+    class EmailAwsSes < Base
       DELIVERY_SYSTEM = :aws_ses2
-
-      class << self
-        def call(notification:, options: {})
-          new(notification:, options:).deliver
-        end
-      end
-
-      def initialize(notification:, options:)
-        @notification = notification
-        @template = notification.template
-        @options = options.symbolize_keys
-      end
-
-      def deliver
-        response = client.send_email(email_options)
-        update_notification(response)
-      end
 
       private
 
-      attr_reader :notification, :template, :options
+      def send_message
+        client.send_email(email_options).message_id
+      end
 
       def client
         client_options = options.slice(:region, :access_key_id, :secret_access_key)
@@ -55,10 +41,6 @@ module Sincerely
             text: { data: notification.render_content(:text) }
           }
         }
-      end
-
-      def attachments
-        notification.delivery_options_hash.fetch('attachments', [])
       end
 
       def raw_message
@@ -89,10 +71,6 @@ module Sincerely
           }.compact
           cid_by_variable[attachment['variable']] = message.attachments[attachment['filename']].url
         end
-      end
-
-      def update_notification(response)
-        notification.update(message_id: response.message_id, delivery_system: DELIVERY_SYSTEM, sent_at: Time.current)
       end
     end
   end
