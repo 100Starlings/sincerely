@@ -37,6 +37,21 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         }
       )
     end
+
+    it 'gives the diagnostic code as the failure reason' do
+      expect(aws_ses_event.failure_reason).to eq('smtp; 550 5.1.1 user unknown')
+    end
+
+    context 'without a diagnostic code or bounce type' do
+      before do
+        event['bounce']['bouncedRecipients'].first.delete('diagnosticCode')
+        event['bounce'].merge!('bounceType' => '', 'bounceSubType' => '')
+      end
+
+      it 'gives no failure reason' do
+        expect(aws_ses_event.failure_reason).to be_nil
+      end
+    end
   end
 
   context 'when complaint event' do
@@ -49,6 +64,7 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         recipient: 'recipient@example.com',
         timestamp: Time.parse('2017-08-05T00:41:02.669Z'),
         feedback_type: 'abuse',
+        failure_reason: 'abuse',
         user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' \
                     'Chrome/60.0.3112.90 Safari/537.36'
       )
@@ -65,7 +81,8 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         recipient: 'recipient@example.com',
         timestamp: Time.parse('2016-10-19T23:21:04.133Z'),
         options: nil,
-        delivery_event_type: nil
+        delivery_event_type: nil,
+        failure_reason: nil
       )
     end
   end
@@ -79,7 +96,8 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         message_id: 'EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000',
         recipient: 'sender@example.com',
         timestamp: Time.parse('2016-10-14T17:38:15.211Z'),
-        rejection_reason: 'Bad content'
+        rejection_reason: 'Bad content',
+        failure_reason: 'Bad content'
       )
     end
   end
@@ -113,7 +131,8 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' \
                     'Chrome/60.0.3112.90 Safari/537.36',
         link: 'http://docs.aws.amazon.com/ses/latest/DeveloperGuide/send-email-smtp.html',
-        feedback_type: nil
+        feedback_type: nil,
+        failure_reason: nil
       )
     end
   end

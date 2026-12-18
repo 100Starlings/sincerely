@@ -11,6 +11,10 @@ module Sincerely
         def feedback_type
           event.dig('complaint', 'complaintFeedbackType')
         end
+
+        def failure_reason
+          feedback_type
+        end
       end
     end
   end
