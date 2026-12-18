@@ -24,13 +24,8 @@ module Sincerely
           return head :forbidden unless trusted_topic?
 
           case sns_message_type
-          when 'SubscriptionConfirmation'
-            confirm_subscription
-          when 'Notification'
-            # Debug only: the payload holds the recipients' email addresses and IPs.
-            logger&.debug { "[Sincerely] SNS notification: #{event_payload}" }
-            event = Sincerely::Services::Events::AwsSesEvent.event_for(event_payload)
-            Sincerely::Services::ProcessDeliveryEvent.call(event:)
+          when 'SubscriptionConfirmation' then confirm_subscription
+          when 'Notification' then process_notification
           end
 
           render json: { message: 'ok' }, status: :ok
@@ -84,6 +79,13 @@ module Sincerely
         # answers 403 (no topic_arn) instead of raising.
         def delivery_options
           (Sincerely.config.delivery_methods&.dig('email', 'options') || {}).symbolize_keys
+        end
+
+        def process_notification
+          # Debug only: the payload holds the recipients' email addresses and IPs.
+          logger&.debug { "[Sincerely] SNS notification: #{event_payload}" }
+          event = Sincerely::Services::Events::AwsSesEvent.event_for(event_payload)
+          Sincerely::Services::ProcessDeliveryEvent.call(event:)
         end
 
         def confirm_subscription
