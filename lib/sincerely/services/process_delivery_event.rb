@@ -29,6 +29,7 @@ module Sincerely
       end
 
       def call
+        return unless processable?
         return if notification.blank?
 
         # Locked and reloaded, so concurrent deliveries of the same event see each other's state
@@ -41,10 +42,14 @@ module Sincerely
 
       attr_reader :event
 
-      def process_event
-        handling = EVENTS[event_type.to_s]
-        return unless handling
+      # Checked before looking the notification up: a blank message id would match every
+      # notification not sent yet (message_id IS NULL), and other event types are not handled.
+      def processable?
+        message_id.present? && EVENTS.key?(event_type.to_s)
+      end
 
+      def process_event
+        handling = EVENTS.fetch(event_type.to_s)
         transition(handling[:transition], **failure_attributes)
         create_event(handling[:record]) if handling[:record]
       end
@@ -86,8 +91,7 @@ module Sincerely
       end
 
       def notification
-        model = Sincerely.config.notification_model_name.constantize
-        @notification ||= model.find_by(message_id:)
+        @notification ||= Sincerely.notification_model.find_by(message_id:)
       end
     end
   end
