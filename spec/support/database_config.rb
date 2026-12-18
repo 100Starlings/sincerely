@@ -39,7 +39,7 @@ module DatabaseConfig
         t.datetime :scheduled_at
         t.integer  :delivery_attempts
         t.string   :message_id
-        t.string   :error_message
+        t.string   :error_message, limit: 255 # as MySQL creates it
 
         t.timestamps
       end
