@@ -17,8 +17,10 @@ module Sincerely
         @options = (options || {}).symbolize_keys
       end
 
+      # DELIVERY_SYSTEM is read first, so an adapter without it fails before sending anything.
       def deliver
-        update_notification(send_message)
+        delivery_system = self.class::DELIVERY_SYSTEM
+        update_notification(send_message, delivery_system)
       end
 
       private
@@ -33,8 +35,8 @@ module Sincerely
         notification.delivery_options_hash.fetch('attachments', [])
       end
 
-      def update_notification(message_id)
-        notification.update(message_id:, delivery_system: self.class::DELIVERY_SYSTEM, sent_at: Time.current)
+      def update_notification(message_id, delivery_system)
+        notification.update(message_id:, delivery_system:, sent_at: Time.current)
       end
     end
   end

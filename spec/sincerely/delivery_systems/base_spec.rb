@@ -38,7 +38,15 @@ RSpec.describe Sincerely::DeliverySystems::Base do
     end
 
     it 'requires subclasses to implement send_message' do
-      expect { Class.new(described_class).call(notification:) }.to raise_error(NotImplementedError, /send_message/)
+      adapter = Class.new(described_class) { const_set(:DELIVERY_SYSTEM, :test_provider) }
+
+      expect { adapter.call(notification:) }.to raise_error(NotImplementedError, /send_message/)
+    end
+
+    it 'fails before sending when the subclass has no DELIVERY_SYSTEM' do
+      adapter = Class.new(described_class) { private def send_message = raise('sent without a delivery system') }
+
+      expect { adapter.call(notification:) }.to raise_error(NameError, /DELIVERY_SYSTEM/)
     end
   end
 end
