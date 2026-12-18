@@ -22,6 +22,9 @@ module Sincerely
         end
 
         def create
+          verify_sns_request
+          return if performed?
+
           case sns_message_type
           when 'SubscriptionConfirmation' then confirm_subscription
           when 'Notification' then process_notification
@@ -32,9 +35,15 @@ module Sincerely
 
         private
 
+        # Runs once per request: as a before_action, so a create overridden without super is
+        # covered, and from create itself, so an action that delegates to create is covered too.
         def verify_sns_request
+          return if @sns_request_verified
+
           verifier.authenticate!(request.raw_post)
-          head :forbidden unless trusted_topic?
+          return head :forbidden unless trusted_topic?
+
+          @sns_request_verified = true
         end
 
         def verifier

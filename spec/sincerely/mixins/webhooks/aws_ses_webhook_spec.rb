@@ -40,6 +40,12 @@ RSpec.describe 'AwsSesWebhook', type: :request do
         .to have_received(:call).with(event: an_instance_of(Sincerely::Services::Events::AwsSesDeliveryEvent))
     end
 
+    it 'verifies the signature once' do
+      post_message
+
+      expect(verifier).to have_received(:authenticate!).once
+    end
+
     it 'builds the event from the payload it parsed once' do
       post_message
 
@@ -160,6 +166,34 @@ RSpec.describe 'AwsSesWebhook', type: :request do
 
         expect(response).not_to have_http_status(:ok)
         expect(response.body).not_to include('{"message":"custom"}')
+      end
+    end
+
+    context 'when another action delegates to create' do
+      it 'processes a genuine message' do
+        post_message('/delegating_aws_ses_webhook')
+
+        expect(response).to have_http_status(:ok)
+        expect(Sincerely::Services::ProcessDeliveryEvent).to have_received(:call)
+      end
+
+      it 'does not process a message with an invalid signature' do
+        allow(verifier).to receive(:authenticate!).and_raise(Aws::SNS::MessageVerifier::VerificationError)
+
+        post_message('/delegating_aws_ses_webhook')
+
+        expect(Sincerely::Services::ProcessDeliveryEvent).not_to have_received(:call)
+      end
+
+      context 'with a message from another topic' do
+        let(:message) { notification_message(topic: 'arn:aws:sns:region:210987654321:attacker-topic') }
+
+        it 'is forbidden and not processed' do
+          post_message('/delegating_aws_ses_webhook')
+
+          expect(response).to have_http_status(:forbidden)
+          expect(Sincerely::Services::ProcessDeliveryEvent).not_to have_received(:call)
+        end
       end
     end
 
