@@ -10,10 +10,11 @@ Sincerely is a versatile Ruby gem designed for creating, delivering and monitori
 5. [Notification model](#notification-model)
 6. [Notification states](#notification-states)
 7. [Callbacks](#callbacks)
-8. [How to Run Tests](#how-to-run-tests)
-9. [Guide for Contributing](#guide-for-contributing)
-10. [How to Contact Us](#how-to-contact-us)
-11. [License](#license)
+8. [Delivery failure event](#delivery-failure-event)
+9. [How to Run Tests](#how-to-run-tests)
+10. [Guide for Contributing](#guide-for-contributing)
+11. [How to Contact Us](#how-to-contact-us)
+12. [License](#license)
 
 ## Installation
 Sincerely works with Rails 7.1 onwards. Run:
@@ -186,6 +187,28 @@ Engagement events (open/click/compaint) fields:
 * `feedback_type`: complaint feedback type
 * `options`: other event specific options (if any)
 * `timestamp`: timestamp of the event
+
+## Delivery failure event
+
+When a notification becomes `rejected`, `bounced` or `complained`, Sincerely instruments a `delivery_failed.sincerely` event through `ActiveSupport::Notifications`, after the state change is committed. It covers rejections, bounces and complaints received through the delivery system's webhook.
+
+The payload holds:
+* `notification`: the notification record
+* `notification_id`: its id
+* `recipient`: its recipient
+* `template`: the name of its template
+* `state`: `rejected` | `bounced` | `complained`
+* `reason`: its `error_message`
+
+Subscribe to it to report failures, for example to your error tracker:
+```ruby
+ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') do |event|
+  Rails.error.report(StandardError.new("Email #{event.payload[:state]}: #{event.payload[:reason]}"),
+                     context: event.payload.except(:notification))
+end
+```
+
+The event name is also available as `Sincerely::Mixins::DeliveryFailureEvent::DELIVERY_FAILED_EVENT`.
 
 
 ## How to Run Tests

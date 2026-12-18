@@ -56,6 +56,103 @@ RSpec.describe 'NotificationModel' do
     end
   end
 
+  describe 'delivery failure event' do
+    let(:template) { Sincerely::Templates::EmailLiquidTemplate.create!(name: 'welcome', sender: 'from@doe.com') }
+    let(:model) do
+      Notification.create!(recipient: 'john@doe.com', notification_type: 'email', template:,
+                           delivery_state: 'accepted')
+    end
+    let(:payloads) { [] }
+
+    around do |example|
+      subscriber = ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') do |*, payload|
+        payloads << payload
+      end
+      example.run
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
+
+    %i[set_rejected set_bounced].each do |event_name|
+      it "is instrumented on #{event_name}" do
+        model.error_message = 'mailbox does not exist'
+        model.public_send(:"#{event_name}!")
+
+        expect(payloads).to contain_exactly(notification: model, notification_id: model.id, recipient: 'john@doe.com',
+                                            template: 'welcome', state: model.delivery_state,
+                                            reason: 'mailbox does not exist')
+      end
+    end
+
+    it 'is instrumented on set_complained' do
+      model.set_delivered!
+      model.set_complained!
+
+      expect(payloads).to contain_exactly(a_hash_including(state: 'complained'))
+    end
+
+    it 'is not instrumented on other states' do
+      model.set_delivered!
+
+      expect(payloads).to be_empty
+    end
+
+    it 'is instrumented once, with the final reason, when saved again in the same transaction' do
+      Notification.transaction do
+        model.set_rejected!
+        model.update!(error_message: 'final reason')
+      end
+
+      expect(payloads).to contain_exactly(a_hash_including(state: 'rejected', reason: 'final reason'))
+    end
+
+    it 'is not instrumented when the transaction is rolled back' do
+      Notification.transaction do
+        model.set_rejected!
+        raise ActiveRecord::Rollback
+      end
+
+      expect(payloads).to be_empty
+    end
+
+    it 'is not instrumented when the notification is destroyed in the same transaction' do
+      Notification.transaction do
+        model.set_rejected!
+        model.destroy!
+      end
+
+      expect(payloads).to be_empty
+    end
+
+    it 'is not instrumented when the state leaves failure in the same transaction' do
+      Notification.transaction do
+        model.set_rejected!
+        model.update!(delivery_state: 'delivered')
+      end
+
+      expect(payloads).to be_empty
+    end
+
+    it 'is not instrumented again when a failed notification is saved' do
+      model.set_rejected!
+      model.update!(error_message: 'later note')
+
+      expect(payloads.size).to eq(1)
+    end
+  end
+
+  describe 'delivery failure event without subscribers' do
+    it 'does not load the template' do
+      template = Sincerely::Templates::EmailLiquidTemplate.create!(name: 'welcome', sender: 'from@doe.com')
+      Notification.create!(recipient: 'john@doe.com', notification_type: 'email', template:)
+      model = Notification.last
+
+      model.set_rejected!
+
+      expect(model.association(:template)).not_to be_loaded
+    end
+  end
+
   describe '#error_message' do
     it 'is truncated to the column limit' do
       model = Notification.new(error_message: 'x' * 300)

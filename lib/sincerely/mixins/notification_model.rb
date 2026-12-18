@@ -2,6 +2,7 @@
 
 require 'aasm'
 require 'active_support/concern'
+require_relative 'delivery_failure_event'
 
 module Sincerely
   module Mixins
@@ -10,6 +11,7 @@ module Sincerely
 
       included do # rubocop:disable Metrics/BlockLength
         include AASM
+        include DeliveryFailureEvent
 
         serialize :delivery_options, coder: JSON
 

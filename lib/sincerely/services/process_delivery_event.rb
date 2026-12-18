@@ -19,6 +19,17 @@ module Sincerely
       def call
         return if notification.blank?
 
+        # Locked and reloaded, so concurrent deliveries of the same event see each other's state
+        # change, and in one transaction, so the state change and the event record commit together
+        # and delivery_failed.sincerely only fires once both are saved.
+        notification.with_lock { process_event }
+      end
+
+      private
+
+      attr_reader :event
+
+      def process_event
         case event_type.to_sym
         when :bounce
           transition(:set_bounced, error_message: bounce_reason)
@@ -42,10 +53,6 @@ module Sincerely
         end
       end
 
-      private
-
-      attr_reader :event
-
       def transition(event_name, **attributes)
         return unless notification.aasm.may_fire_event?(event_name)
 
@@ -61,12 +68,12 @@ module Sincerely
       def create_event
         case event_type.to_sym
         when :bounce, :delivery
-          Sincerely::DeliveryEvent.create(
+          Sincerely::DeliveryEvent.create!(
             message_id:, delivery_system:, event_type:, recipient:, timestamp:, options:,
             delivery_event_type: event.delivery_event_type, delivery_event_subtype: event.delivery_event_subtype
           )
         else
-          Sincerely::EngagementEvent.create(
+          Sincerely::EngagementEvent.create!(
             message_id:, delivery_system:, event_type:, recipient:, timestamp:, options:,
             ip_address: event.ip_address, user_agent: event.user_agent, link: event.link,
             feedback_type: event.feedback_type

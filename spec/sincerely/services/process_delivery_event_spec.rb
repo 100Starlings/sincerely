@@ -18,6 +18,16 @@ describe Sincerely::Services::ProcessDeliveryEvent do
     let(:event) do
       double(:event, event_type:, message_id:, recipient:, timestamp:, options: nil, delivery_system:) # rubocop:disable RSpec/VerifiedDoubles
     end
+    let(:failures) { [] }
+
+    around do |example|
+      subscriber = ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') do |*, payload|
+        failures << payload.slice(:state, :reason).merge(delivery_events: Sincerely::DeliveryEvent.count)
+      end
+      example.run
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscriber)
+    end
 
     before do
       notification
@@ -49,6 +59,48 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         expect(Sincerely::DeliveryEvent.first)
           .to(have_attributes(message_id:, delivery_system:, event_type:, recipient:, timestamp: timestamp_parsed,
                               options:, delivery_event_type: 'Permanent', delivery_event_subtype: 'General'))
+      end
+
+      it 'instruments delivery_failed once the event record is committed' do
+        expect(failures).to contain_exactly(state: 'bounced', reason: 'Permanent / General', delivery_events: 1)
+      end
+
+      it 'does not instrument delivery_failed again for a repeated bounce' do
+        described_class.call(event:)
+
+        expect(failures.size).to eq(1)
+      end
+
+      context 'when another request already bounced the notification' do
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:).tap do |stale|
+            Notification.find(stale.id).update_column(:delivery_state, 'bounced') # rubocop:disable Rails/SkipsModelValidations
+            allow(Notification).to receive(:find_by).and_return(stale)
+          end
+        end
+
+        it 'does not instrument delivery_failed again' do
+          expect(failures).to be_empty
+        end
+      end
+
+      context 'when the event record cannot be saved' do
+        subject(:process) do
+          described_class.call(event:)
+        rescue ActiveRecord::RecordInvalid => e
+          e
+        end
+
+        let(:notification) do
+          allow(Sincerely::DeliveryEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)
+          Notification.create(recipient:, notification_type: 'email', message_id:)
+        end
+
+        it 'raises and rolls back the state change without instrumenting delivery_failed' do
+          expect(process).to be_a(ActiveRecord::RecordInvalid)
+          expect(notification.reload).to have_attributes(draft?: true, error_message: nil)
+          expect(failures).to be_empty
+        end
       end
 
       context 'with a diagnostic code' do
@@ -86,6 +138,25 @@ describe Sincerely::Services::ProcessDeliveryEvent do
         expect(notification.reload).to have_attributes(complained?: true, error_message: 'abuse')
       end
 
+      context 'when the event record cannot be saved' do
+        subject(:process) do
+          described_class.call(event:)
+        rescue ActiveRecord::RecordInvalid => e
+          e
+        end
+
+        let(:notification) do
+          allow(Sincerely::EngagementEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)
+          Notification.create(recipient:, notification_type: 'email', message_id:, delivery_state: 'delivered')
+        end
+
+        it 'raises and rolls back the state change without instrumenting delivery_failed' do
+          expect(process).to be_a(ActiveRecord::RecordInvalid)
+          expect(notification.reload).to have_attributes(delivered?: true, error_message: nil)
+          expect(failures).to be_empty
+        end
+      end
+
       it 'creates an event record' do
         expect(Sincerely::EngagementEvent.first)
           .to(have_attributes(message_id:, delivery_system:, event_type:, recipient:, timestamp: timestamp_parsed,
@@ -102,6 +173,10 @@ describe Sincerely::Services::ProcessDeliveryEvent do
 
       it 'updates the status' do
         expect(notification.reload.delivered?).to be true
+      end
+
+      it 'does not instrument delivery_failed' do
+        expect(failures).to be_empty
       end
 
       it 'creates an event record' do
