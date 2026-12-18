@@ -80,6 +80,7 @@ module Sincerely
         def deliver
           raise StandardError, "Delivery method not configured for #{notification_type}." if delivery_method.blank?
 
+          increment!(:delivery_attempts) # rubocop:disable Rails/SkipsModelValidations
           call_delivery_method
         end
 

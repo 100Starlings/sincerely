@@ -135,6 +135,12 @@ RSpec.describe 'NotificationModel' do
         expect(Sincerely::DeliverySystems::EmailAwsSes)
           .to(have_received(:call).with(notification: model, options: delivery_method_options))
       end
+
+      it 'counts each delivery attempt' do
+        2.times { model.deliver }
+
+        expect(model.reload.delivery_attempts).to eq(2)
+      end
     end
   end
 end
