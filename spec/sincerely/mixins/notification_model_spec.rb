@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require 'spec_helper'
+require 'rails_helper'
 
 RSpec.describe 'NotificationModel' do
   describe 'validations' do
@@ -95,6 +95,24 @@ RSpec.describe 'NotificationModel' do
       model.set_delivered!
 
       expect(payloads).to be_empty
+    end
+
+    context 'when a subscriber raises' do
+      let(:error) { RuntimeError.new('subscriber bug') }
+      let!(:failing_subscriber) do
+        ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') { raise error }
+      end
+
+      before { allow(Rails.error).to receive(:report) }
+      after { ActiveSupport::Notifications.unsubscribe(failing_subscriber) }
+
+      it 'reports the error without raising it, keeping the state change' do
+        expect { model.set_rejected! }.not_to raise_error
+
+        expect(model.reload).to be_rejected
+        expect(Rails.error).to have_received(:report)
+          .with(error, context: { notification_id: model.id }, source: 'delivery_failed.sincerely')
+      end
     end
 
     it 'is instrumented once, with the final reason, when saved again in the same transaction' do

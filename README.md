@@ -208,6 +208,8 @@ ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') do |event|
 end
 ```
 
+An error raised by a subscriber does not interrupt the delivery flow: the state change is already committed, so Sincerely reports the error through `Rails.error` and logs it instead of raising it.
+
 The event name is also available as `Sincerely::Mixins::DeliveryFailureEvent::DELIVERY_FAILED_EVENT`.
 
 

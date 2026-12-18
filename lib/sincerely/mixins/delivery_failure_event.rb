@@ -50,6 +50,9 @@ module Sincerely
           notification: self, notification_id: id, recipient:, template: template&.name,
           state: delivery_state, reason: error_message
         )
+      rescue StandardError => e
+        Rails.error.report(e, context: { notification_id: id }, source: DELIVERY_FAILED_EVENT)
+        Rails.logger&.error("[Sincerely] #{DELIVERY_FAILED_EVENT} subscriber raised #{e.class}: #{e.message}")
       end
     end
   end
