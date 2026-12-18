@@ -136,6 +136,17 @@ describe Sincerely::Services::ProcessDeliveryEvent do
           expect(notification.reload).to have_attributes(bounced?: true, error_message: nil)
         end
       end
+
+      context 'with a blank failure reason' do
+        let(:event) { event_double(failure_reason: '') }
+        let(:notification) do
+          Notification.create(recipient:, notification_type: 'email', message_id:, error_message: 'earlier error')
+        end
+
+        it 'keeps the error message the notification already had' do
+          expect(notification.reload).to have_attributes(bounced?: true, error_message: 'earlier error')
+        end
+      end
     end
 
     context 'when complaint event' do

@@ -60,7 +60,7 @@ module Sincerely
       def transition(event_name)
         return unless notification.aasm.may_fire_event?(event_name)
 
-        reason = event.failure_reason
+        reason = event.failure_reason.presence
         notification.error_message = reason if reason
         notification.aasm.fire!(event_name)
       end
