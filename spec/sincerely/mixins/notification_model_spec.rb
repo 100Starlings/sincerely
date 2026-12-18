@@ -217,6 +217,19 @@ RSpec.describe 'NotificationModel' do
     end
   end
 
+  describe '#delivery_options_hash' do
+    it 'stringifies nested keys of options changed in place' do
+      model = Notification.new(delivery_options: {})
+      model.delivery_options[:attachments] = [{ variable: 'logo', filename: 'logo.png' }]
+
+      expect(model.delivery_options_hash).to eq('attachments' => [{ 'variable' => 'logo', 'filename' => 'logo.png' }])
+    end
+
+    it 'is an empty hash without delivery options' do
+      expect(Notification.new.delivery_options_hash).to eq({})
+    end
+  end
+
   describe '#render_content' do
     subject(:render_content) { model.render_content(content_type) }
 

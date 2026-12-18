@@ -80,8 +80,10 @@ module Sincerely
           template.render(content_type, options.merge('template_data' => merged_template_data))
         end
 
+        # Deep, so nested keys (attachments, template_data) are strings even when the options were
+        # changed in place: an assignment goes through the JSON coder, an in-place change does not.
         def delivery_options_hash
-          delivery_options&.stringify_keys || {}
+          delivery_options&.deep_stringify_keys || {}
         end
 
         def deliver
