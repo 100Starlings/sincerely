@@ -63,7 +63,9 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         event_type: 'delivery',
         message_id: 'EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000',
         recipient: 'recipient@example.com',
-        timestamp: Time.parse('2016-10-19T23:21:04.133Z')
+        timestamp: Time.parse('2016-10-19T23:21:04.133Z'),
+        options: nil,
+        delivery_event_type: nil
       )
     end
   end
@@ -110,8 +112,51 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
         ip_address: '192.0.2.1',
         user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' \
                     'Chrome/60.0.3112.90 Safari/537.36',
-        link: 'http://docs.aws.amazon.com/ses/latest/DeveloperGuide/send-email-smtp.html'
+        link: 'http://docs.aws.amazon.com/ses/latest/DeveloperGuide/send-email-smtp.html',
+        feedback_type: nil
       )
+    end
+  end
+
+  # Each SES event, built from a real payload, goes through ProcessDeliveryEvent: an adapter that
+  # breaks the event contract fails here, even though the service specs use doubles.
+  describe 'processing by ProcessDeliveryEvent' do
+    let(:event) { JSON.parse(File.read("spec/sincerely/fixtures/aws_ses_events/#{fixture}.json")) }
+    let(:notification) do
+      Notification.create!(recipient: 'recipient@example.com', notification_type: 'email',
+                           message_id: aws_ses_event.message_id, delivery_state: initial_state)
+    end
+
+    before do
+      allow(Sincerely).to receive(:config)
+        .and_return(instance_double(Sincerely::SincerelyConfig, notification_model_name: 'Notification'))
+      notification
+      Sincerely::Services::ProcessDeliveryEvent.call(event: aws_ses_event)
+    end
+
+    {
+      'send' => ['draft', 'accepted', nil, nil],
+      'reject' => ['draft', 'rejected', 'Bad content', nil],
+      'delivery' => ['accepted', 'delivered', nil, Sincerely::DeliveryEvent],
+      'bounce' => ['accepted', 'bounced', 'smtp; 550 5.1.1 user unknown', Sincerely::DeliveryEvent],
+      'complaint' => ['delivered', 'complained', 'abuse', Sincerely::EngagementEvent],
+      'open' => ['delivered', 'opened', nil, Sincerely::EngagementEvent],
+      'click' => ['opened', 'clicked', nil, Sincerely::EngagementEvent]
+    }.each do |name, (from, to, reason, record)|
+      context "with the #{name} event" do
+        let(:fixture) { name }
+        let(:initial_state) { from }
+
+        it "moves the notification from #{from} to #{to}" do
+          expect(notification.reload).to have_attributes(delivery_state: to, error_message: reason)
+        end
+
+        it(record ? "records it as #{record.name.demodulize}" : 'records no event') do
+          models = [Sincerely::DeliveryEvent, Sincerely::EngagementEvent]
+
+          expect(models.index_with(&:count)).to eq(models.index_with { |model| model == record ? 1 : 0 })
+        end
+      end
     end
   end
 end
