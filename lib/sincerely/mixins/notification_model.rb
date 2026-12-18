@@ -3,6 +3,7 @@
 require 'aasm'
 require 'active_support/concern'
 require_relative 'delivery_failure_event'
+require 'sincerely/column_limit'
 
 module Sincerely
   module Mixins
@@ -20,12 +21,7 @@ module Sincerely
         validates :recipient, presence: true
         validates :notification_type, inclusion: { in: %w[email sms push] }
 
-        normalizes :error_message, with: lambda { |message|
-          next if message.blank?
-
-          limit = columns_hash['error_message']&.limit
-          limit ? message.truncate(limit) : message
-        }
+        normalizes :error_message, with: ->(message) { ColumnLimit.fit(self, :error_message, message.presence) }
 
         aasm column: :delivery_state do # rubocop:disable Metrics/BlockLength
           state :draft, initial: true

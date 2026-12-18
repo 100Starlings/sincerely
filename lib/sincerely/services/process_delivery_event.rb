@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'sincerely/column_limit'
+
 module Sincerely
   module Services
     class ProcessDeliveryEvent
@@ -77,17 +79,21 @@ module Sincerely
 
       def create_event(record)
         if record == :delivery
-          Sincerely::DeliveryEvent.create!(
-            message_id:, delivery_system:, event_type:, recipient:, timestamp:, options:,
-            delivery_event_type: event.delivery_event_type, delivery_event_subtype: event.delivery_event_subtype
-          )
+          create_record(Sincerely::DeliveryEvent,
+                        delivery_event_type: event.delivery_event_type,
+                        delivery_event_subtype: event.delivery_event_subtype)
         else
-          Sincerely::EngagementEvent.create!(
-            message_id:, delivery_system:, event_type:, recipient:, timestamp:, options:,
-            ip_address: event.ip_address, user_agent: event.user_agent, link: event.link,
-            feedback_type: event.feedback_type
-          )
+          create_record(Sincerely::EngagementEvent,
+                        ip_address: event.ip_address, user_agent: event.user_agent, link: event.link,
+                        feedback_type: event.feedback_type)
         end
+      end
+
+      # Strings are fitted into their columns: a long link or user agent would fail the insert on MySQL.
+      def create_record(model, specific_attributes)
+        attributes = { message_id:, delivery_system:, event_type:, recipient:, timestamp:, options: }
+                     .merge(specific_attributes)
+        model.create!(attributes.to_h { |name, value| [name, ColumnLimit.fit(model, name, value)] })
       end
 
       def notification
