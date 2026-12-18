@@ -75,8 +75,10 @@ module Sincerely
             JSON.parse(message) if message.present?
           end
 
+          # Empty when the email delivery method or its options are not configured, so the webhook
+          # answers 403 (no topic_arn) instead of raising.
           def delivery_options
-            Sincerely.config.delivery_methods.dig('email', 'options').symbolize_keys
+            (Sincerely.config.delivery_methods&.dig('email', 'options') || {}).symbolize_keys
           end
 
           def confirm_subscription

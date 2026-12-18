@@ -145,6 +145,24 @@ RSpec.describe 'AwsSesWebhook' do
           expect(webhook_controller).to have_received(:head).with(:forbidden)
         end
       end
+
+      {
+        'no delivery method is configured' => nil,
+        'the email delivery method has no options' =>
+          { 'email' => { 'delivery_system' => 'Sincerely::DeliverySystems::EmailAwsSes' } }
+      }.each do |description, delivery_methods|
+        context "when #{description}" do
+          let(:configured_delivery_methods) { instance_double(Sincerely::SincerelyConfig, delivery_methods:) }
+
+          it 'does not process the event' do
+            expect(Sincerely::Services::ProcessDeliveryEvent).not_to have_received(:call)
+          end
+
+          it 'responds with forbidden' do
+            expect(webhook_controller).to have_received(:head).with(:forbidden)
+          end
+        end
+      end
     end
   end
 end
