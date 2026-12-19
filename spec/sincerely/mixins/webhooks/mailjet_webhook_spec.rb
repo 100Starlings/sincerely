@@ -43,13 +43,19 @@ RSpec.describe 'MailjetWebhook', type: :request do
       expect(state_of('1')).to eq('delivered')
     end
 
-    it 'processes a batch, keeping the order of each message events' do
-      notification('2', 'delivered')
-      notification('1')
-      post_events([mailjet_event('open', 2), mailjet_event('sent', 1), mailjet_event('click', 2)])
+    context 'with a batch, including an event without a message id' do
+      before do
+        notification('2', 'delivered')
+        notification('1')
+        post_events(
+          [mailjet_event('open', 2), mailjet_event('sent', nil), mailjet_event('sent', 1), mailjet_event('click', 2)]
+        )
+      end
 
-      expect([state_of('1'), state_of('2')]).to eq(%w[delivered clicked])
-      expect(Sincerely::EngagementEvent.order(:id).pluck(:event_type)).to eq(%w[open click])
+      it 'processes it, keeping the order of each message events' do
+        expect([state_of('1'), state_of('2')]).to eq(%w[delivered clicked])
+        expect(Sincerely::EngagementEvent.order(:id).pluck(:event_type)).to eq(%w[open click])
+      end
     end
 
     it 'ignores events Sincerely does not handle and messages it did not send' do
@@ -118,21 +124,35 @@ RSpec.describe 'MailjetWebhook', type: :request do
       notification('2', 'delivered')
     end
 
-    context 'when an event cannot be stored' do
+    context 'when a failure event cannot be stored' do
+      let(:failures) { [] }
+
+      around do |example|
+        subscriber = ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') { failures << _1 }
+        example.run
+      ensure
+        ActiveSupport::Notifications.unsubscribe(subscriber)
+      end
+
       before do
         allow(Rails.error).to receive(:report)
         allow(Sincerely::EngagementEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)
-        post_events([mailjet_event('sent', 1), mailjet_event('open', 2)])
+        post_events([mailjet_event('sent', 1), mailjet_event('spam', 2)])
       end
 
-      it 'skips it, with its state change, and processes the rest' do
+      it 'skips it, with its state change and reason, and processes the rest' do
         expect([response.status, state_of('1'), state_of('2')]).to eq([200, 'delivered', 'delivered'])
+        expect(Notification.find_by(message_id: '2').error_message).to be_nil
+      end
+
+      it 'does not instrument delivery_failed for it' do
+        expect(failures).to be_empty
       end
 
       it 'reports it without the payload' do
         expect(Rails.error).to have_received(:report).with(
           an_instance_of(ActiveRecord::RecordInvalid),
-          hash_including(source: 'mailjet_webhook.sincerely', context: { message_id: '2', event_type: 'open' })
+          hash_including(source: 'mailjet_webhook.sincerely', context: { message_id: '2', event_type: 'complaint' })
         )
       end
     end
@@ -143,6 +163,7 @@ RSpec.describe 'MailjetWebhook', type: :request do
       post_events([mailjet_event('sent', 2), mailjet_event('open', 1)])
 
       expect([response.status, state_of('1'), state_of('2')]).to eq([500, 'accepted', 'delivered'])
+      expect(Sincerely::EngagementEvent.count).to eq(0)
     end
   end
 

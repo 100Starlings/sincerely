@@ -36,6 +36,13 @@ RSpec.describe Sincerely::Services::Events::MailjetEvent do
     it 'is a click, with the link' do
       expect(mailjet_event).to have_attributes(event_type: 'click', link: 'https://mailjet.com')
     end
+
+    it 'keeps the IP, user agent and location of the click' do
+      expect(mailjet_event).to have_attributes(
+        ip_address: '127.0.0.1', options: { 'geo' => 'FR' },
+        user_agent: start_with('Mozilla/5.0 (Windows NT 6.3; WOW64)')
+      )
+    end
   end
 
   context 'with the bounce event' do
