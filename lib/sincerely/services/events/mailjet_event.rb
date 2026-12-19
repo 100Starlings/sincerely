@@ -71,11 +71,12 @@ module Sincerely
         end
 
         def failure_reason
-          case name
-          when 'bounce' then [event['error'], event['comment']].compact_blank.join(' / ')
-          when 'blocked' then event['error']
-          when 'spam' then event['source']
-          end
+          reason = case name
+                   when 'bounce' then [event['error'], event['comment']].compact_blank.join(' / ')
+                   when 'blocked' then event['error']
+                   when 'spam' then event['source']
+                   end
+          reason.presence
         end
 
         private

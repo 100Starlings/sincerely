@@ -107,10 +107,10 @@ RSpec.describe Sincerely::Services::Events::MailjetEvent do
       expect(mailjet_event).to have_attributes(timestamp: nil, delivery_event_type: nil)
     end
 
-    it 'has a blank reason without the error and comment' do
+    it 'has no reason without the error and comment' do
       event.except!('error', 'comment')
 
-      expect(mailjet_event.failure_reason).to be_blank
+      expect(mailjet_event.failure_reason).to be_nil
     end
   end
 
