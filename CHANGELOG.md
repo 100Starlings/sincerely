@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-19
 
 ### Added
 - Mailjet delivery system, `Sincerely::DeliverySystems::EmailMailjet`: sends email through Mailjet's Send API v3.1, with inline images, and moves the notification to `accepted` once Mailjet takes the message, as Mailjet publishes no event for that. Its failures raise `Sincerely::DeliveryError::Permanent` or `Transient`.
