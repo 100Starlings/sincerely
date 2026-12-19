@@ -38,9 +38,11 @@ RSpec.describe Sincerely::Clients::Mailjet do
       expect(a_request(:post, 'https://api.us.mailjet.com/v3.1/send')).to have_been_made
     end
 
-    it 'raises a permanent error for an api_url that is not a URL' do
-      expect { described_class.new(api_key: 'key', secret_key: 'secret', api_url: 'api.us.mailjet.com') }
-        .to raise_error(Sincerely::DeliveryError::Permanent, /Invalid Mailjet api_url/)
+    ['api.us.mailjet.com', 'https://', 'ftp://api.mailjet.com', 'https://api mailjet com'].each do |api_url|
+      it "raises a permanent error for the api_url #{api_url.inspect}" do
+        expect { described_class.new(api_key: 'key', secret_key: 'secret', api_url:) }
+          .to raise_error(Sincerely::DeliveryError::Permanent, /Invalid Mailjet api_url/)
+      end
     end
 
     it 'uses the default region when api_url is blank' do
