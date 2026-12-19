@@ -10,6 +10,12 @@ module Sincerely
       config.notification_model_name.constantize
     end
 
+    # The options of a delivery method (email, sms, push), with symbol keys. Empty when the
+    # method or its options are not configured, so callers can fail closed instead of raising.
+    def delivery_options(notification_type)
+      (config.delivery_methods&.dig(notification_type.to_s, 'options') || {}).symbolize_keys
+    end
+
     # Dashboard authentication hook
     attr_accessor :authenticate_with
   end
