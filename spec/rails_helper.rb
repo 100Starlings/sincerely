@@ -33,6 +33,10 @@ require 'support/aws_ses_webhook_controller'
 require 'support/api_aws_ses_webhook_controller'
 require 'support/overriding_aws_ses_webhook_controller'
 require 'support/delegating_aws_ses_webhook_controller'
+require 'support/mailjet_webhook_controller'
+require 'support/api_mailjet_webhook_controller'
+require 'support/overriding_mailjet_webhook_controller'
+require 'support/delegating_mailjet_webhook_controller'
 
 Rails.application.routes.draw do
   mount Sincerely::Engine => '/sincerely'
@@ -40,6 +44,10 @@ Rails.application.routes.draw do
   post '/api_aws_ses_webhook', to: 'api_aws_ses_webhook#create'
   post '/overriding_aws_ses_webhook', to: 'overriding_aws_ses_webhook#create'
   post '/delegating_aws_ses_webhook', to: 'delegating_aws_ses_webhook#receive'
+  post '/mailjet_webhook', to: 'mailjet_webhook#create'
+  post '/api_mailjet_webhook', to: 'api_mailjet_webhook#create'
+  post '/overriding_mailjet_webhook', to: 'overriding_mailjet_webhook#create'
+  post '/delegating_mailjet_webhook', to: 'delegating_mailjet_webhook#receive'
 end
 
 require 'rspec/rails'
