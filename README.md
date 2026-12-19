@@ -158,6 +158,14 @@ Notification.create(
 notification.deliver
 ```
 
+`deliver` raises when the delivery system cannot send the notification. With Mailjet the error tells whether it is worth retrying:
+* `Sincerely::DeliveryError::Permanent`: it would fail again, for example an invalid address, rejected credentials or an invalid `api_url`. Mailjet may also have accepted the message without returning its id; it is permanent too, so the email is not sent twice
+* `Sincerely::DeliveryError::Transient`: it may succeed later, for example a rate limit, a Mailjet outage or a network error
+
+Both expose the provider's HTTP `status`, when there is one. With SES, `deliver` raises the `aws-sdk-sesv2` errors.
+
+Call `deliver` outside database transactions and row locks (`with_lock`): it waits for the provider's API, and a delivery event that reaches the webhook before the transaction commits is ignored, as the notification's `message_id` is not saved yet.
+
 ## Notification model
 * `recipient`: recipient (email or phone number) of the notification
 * `notification_type`: email | sms | push
