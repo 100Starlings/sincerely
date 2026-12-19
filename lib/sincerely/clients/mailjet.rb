@@ -78,12 +78,12 @@ module Sincerely
         error_class(transient_status?(status)).new(message, status:)
       end
 
-      # Transient only if every error is: retrying won't fix a validation error sent with a 500.
+      # Transient only if every error is: retrying won't fix a validation error sent with a 500,
+      # nor an error without a status code.
       def message_error(status, result)
         errors = Array(result['Errors']).grep(Hash)
-        codes = errors.filter_map { |error| error['StatusCode'] }
         message = errors.filter_map { |error| error['ErrorMessage'] }.join('; ')
-        transient = codes.any? && codes.all? { |code| transient_status?(code.to_i) }
+        transient = errors.any? && errors.all? { |error| transient_status?(error['StatusCode'].to_i) }
         error_class(transient).new(message.presence || 'Mailjet rejected the message', status:)
       end
 

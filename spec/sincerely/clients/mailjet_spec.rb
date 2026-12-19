@@ -17,7 +17,7 @@ RSpec.describe Sincerely::Clients::Mailjet do
   end
 
   def failed_message(*codes)
-    errors = codes.map { |code| { StatusCode: code, ErrorMessage: "error #{code}" } }
+    errors = codes.map { |code| { StatusCode: code, ErrorMessage: "error #{code}" }.compact }
     { Messages: [{ Status: 'error', Errors: errors }] }
   end
 
@@ -96,6 +96,7 @@ RSpec.describe Sincerely::Clients::Mailjet do
         [500] => Sincerely::DeliveryError::Transient,
         [400] => Sincerely::DeliveryError::Permanent,
         [400, 500] => Sincerely::DeliveryError::Permanent,
+        [500, nil] => Sincerely::DeliveryError::Permanent,
         [] => Sincerely::DeliveryError::Permanent
       }.each do |codes, error|
         it "raises #{error.name.demodulize.downcase} for status codes #{codes.inspect}" do
