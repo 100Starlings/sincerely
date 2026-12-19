@@ -101,11 +101,14 @@ module Sincerely
         end
 
         # A savepoint per event: one that can't be stored is rolled back, state change included.
+        # The rollback leaves the shared notification with that change pending, which the next
+        # event's lock would refuse, so it is reloaded: same instance, the stored state.
         def process_event(event, notifications)
           Sincerely.notification_model.transaction(requires_new: true) do
             Sincerely::Services::ProcessDeliveryEvent.call(event:, notifications:)
           end
         rescue *SKIPPED_EVENT_ERRORS => e
+          notifications.fetch(event.message_id, nil)&.reload
           Rails.error.report(e, handled: true, source: 'mailjet_webhook.sincerely',
                                 context: { message_id: event.message_id, event_type: event.event_type })
         end

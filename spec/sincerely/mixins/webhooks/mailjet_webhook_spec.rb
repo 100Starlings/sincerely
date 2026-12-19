@@ -102,6 +102,14 @@ RSpec.describe 'MailjetWebhook', type: :request do
 
       expect([state_of('1'), failures]).to eq(['delivered', []])
     end
+
+    it 'skips an event that cannot be stored and processes the next one' do
+      allow(Sincerely::DeliveryEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)
+      allow(Rails.error).to receive(:report)
+      post_events([mailjet_event('sent', 1), mailjet_event('open', 1)])
+
+      expect([response.status, state_of('1'), Sincerely::EngagementEvent.count]).to eq([200, 'opened', 1])
+    end
   end
 
   describe 'a malformed body' do
