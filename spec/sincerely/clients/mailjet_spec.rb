@@ -69,6 +69,12 @@ RSpec.describe Sincerely::Clients::Mailjet do
         expect { client.send_message(message) }.to raise_error(Sincerely::DeliveryError::Permanent, 'error 400')
       end
 
+      it 'leaves blank error messages out' do
+        respond_with(400, { Messages: [{ Errors: [{ ErrorMessage: '' }, { ErrorMessage: 'Invalid email' }] }] })
+
+        expect { client.send_message(message) }.to raise_error(Sincerely::DeliveryError::Permanent, 'Invalid email')
+      end
+
       [408, 429, 500, 503].each do |status|
         it "raises a transient error for #{status}" do
           respond_with(status, { ErrorMessage: 'try again' })
@@ -104,6 +110,12 @@ RSpec.describe Sincerely::Clients::Mailjet do
 
           expect { client.send_message(message) }.to raise_error(error)
         end
+      end
+
+      it 'leaves blank error messages out' do
+        respond_with(200, { Messages: [{ Status: 'error', Errors: [{ ErrorMessage: '' }, { ErrorMessage: 'Bad' }] }] })
+
+        expect { client.send_message(message) }.to raise_error(Sincerely::DeliveryError::Permanent, 'Bad')
       end
     end
 

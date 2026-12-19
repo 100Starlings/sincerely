@@ -82,7 +82,7 @@ module Sincerely
       # nor an error without a status code.
       def message_error(status, result)
         errors = Array(result['Errors']).grep(Hash)
-        message = errors.filter_map { |error| error['ErrorMessage'] }.join('; ')
+        message = errors.pluck('ErrorMessage').compact_blank.join('; ')
         transient = errors.any? && errors.all? { |error| transient_status?(error['StatusCode'].to_i) }
         error_class(transient).new(message.presence || 'Mailjet rejected the message', status:)
       end
@@ -91,7 +91,7 @@ module Sincerely
       def error_messages(body)
         errors = Array(fetch_path(body, 'Messages')).flat_map { |result| Array(fetch_path(result, 'Errors')) }
         messages = errors.map { |error| fetch_path(error, 'ErrorMessage') } << fetch_path(body, 'ErrorMessage')
-        messages.compact.join('; ')
+        messages.compact_blank.join('; ')
       end
 
       def transient_status?(status)
