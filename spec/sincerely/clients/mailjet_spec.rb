@@ -135,7 +135,9 @@ RSpec.describe Sincerely::Clients::Mailjet do
       end
     end
 
-    [Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError].each do |network_error|
+    [
+      Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, OpenSSL::SSL::SSLError, Net::HTTPBadResponse
+    ].each do |network_error|
       it "raises a transient error on #{network_error}, keeping it as the cause" do
         stub_request(:post, send_url).to_raise(network_error)
 

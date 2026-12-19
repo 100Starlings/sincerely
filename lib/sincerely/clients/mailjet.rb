@@ -12,8 +12,10 @@ module Sincerely
       DEFAULT_API_URL = 'https://api.mailjet.com'
       SEND_PATH = '/v3.1/send'
       TIMEOUTS = { open_timeout: 5, write_timeout: 30, read_timeout: 30 }.freeze
+      # Net::HTTPBadResponse (a malformed response, from a proxy for instance) is not a ProtocolError.
       NETWORK_ERRORS = [
-        Timeout::Error, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Net::ProtocolError
+        Timeout::Error, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Net::ProtocolError,
+        Net::HTTPBadResponse
       ].freeze
 
       # api_url: the API host, for accounts outside the default region (https://api.us.mailjet.com).
