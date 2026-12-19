@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one.
 - The notification page shows the notification's `error_message`, the reason it failed.
 
 ### Changed
