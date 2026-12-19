@@ -90,18 +90,20 @@ module Sincerely
         # One transaction, so an unexpected error rolls the batch back and Mailjet's retry finds no
         # partial work. Sorted by message id, so concurrent batches lock notifications in the same
         # order; stable, so a message's events keep their order.
+        # The notifications are shared across the batch: see ProcessDeliveryEvent.
         def process_events
+          notifications = {}
           Sincerely.notification_model.transaction do
             events.sort_by.with_index { |event, index| [event.message_id.to_s, index] }.each do |event|
-              process_event(event)
+              process_event(event, notifications)
             end
           end
         end
 
         # A savepoint per event: one that can't be stored is rolled back, state change included.
-        def process_event(event)
+        def process_event(event, notifications)
           Sincerely.notification_model.transaction(requires_new: true) do
-            Sincerely::Services::ProcessDeliveryEvent.call(event:)
+            Sincerely::Services::ProcessDeliveryEvent.call(event:, notifications:)
           end
         rescue *SKIPPED_EVENT_ERRORS => e
           Rails.error.report(e, handled: true, source: 'mailjet_webhook.sincerely',

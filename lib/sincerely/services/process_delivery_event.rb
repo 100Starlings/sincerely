@@ -21,13 +21,17 @@ module Sincerely
                to: :event
 
       class << self
-        def call(event:)
-          new(event:).call
+        def call(event:, notifications: {})
+          new(event:, notifications:).call
         end
       end
 
-      def initialize(event:)
+      # notifications: the notifications found so far, by message id. A caller processing several
+      # events in one transaction shares it, so a message's events update a single instance: Rails
+      # runs commit callbacks, delivery_failed.sincerely included, on one instance per row.
+      def initialize(event:, notifications: {})
         @event = event
+        @notifications = notifications
       end
 
       def call
@@ -85,7 +89,9 @@ module Sincerely
       end
 
       def notification
-        @notification ||= Sincerely.notification_model.find_by(message_id:)
+        @notifications.fetch(message_id) do
+          @notifications[message_id] = Sincerely.notification_model.find_by(message_id:)
+        end
       end
     end
   end

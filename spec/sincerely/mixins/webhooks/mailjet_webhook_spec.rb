@@ -6,6 +6,7 @@ RSpec.describe 'MailjetWebhook', type: :request do
   let(:delivery_methods) do
     { 'email' => { 'options' => { webhook_username: 'mailjet', webhook_password: 'secret' } } }
   end
+  let(:failures) { [] }
 
   def mailjet_event(name, message_id)
     JSON.parse(File.read("spec/sincerely/fixtures/mailjet_events/#{name}.json")).merge('MessageID' => message_id)
@@ -26,6 +27,15 @@ RSpec.describe 'MailjetWebhook', type: :request do
 
   def state_of(message_id)
     Notification.find_by(message_id:).delivery_state
+  end
+
+  around do |example|
+    subscriber = ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') do |*, payload|
+      failures << payload[:state]
+    end
+    example.run
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscriber)
   end
 
   before do
@@ -71,6 +81,26 @@ RSpec.describe 'MailjetWebhook', type: :request do
       post_events([])
 
       expect(ActionController::HttpAuthentication::Basic).to have_received(:authenticate).once
+    end
+  end
+
+  # Rails runs commit callbacks on one instance per row (the first saved, on 7.1+ defaults), so a
+  # message's events must update the same instance for its failure to be instrumented.
+  describe 'several events of one message' do
+    before { notification('1') }
+
+    it 'instruments delivery_failed when the message is delivered and then complained' do
+      post_events([mailjet_event('sent', 1), mailjet_event('spam', 1)])
+
+      expect([state_of('1'), failures]).to eq(['complained', ['complained']])
+    end
+
+    it 'does not instrument it when the complaint cannot be stored' do
+      allow(Sincerely::EngagementEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)
+      allow(Rails.error).to receive(:report)
+      post_events([mailjet_event('sent', 1), mailjet_event('spam', 1)])
+
+      expect([state_of('1'), failures]).to eq(['delivered', []])
     end
   end
 
@@ -125,15 +155,6 @@ RSpec.describe 'MailjetWebhook', type: :request do
     end
 
     context 'when a failure event cannot be stored' do
-      let(:failures) { [] }
-
-      around do |example|
-        subscriber = ActiveSupport::Notifications.subscribe('delivery_failed.sincerely') { failures << _1 }
-        example.run
-      ensure
-        ActiveSupport::Notifications.unsubscribe(subscriber)
-      end
-
       before do
         allow(Rails.error).to receive(:report)
         allow(Sincerely::EngagementEvent).to receive(:create!).and_raise(ActiveRecord::RecordInvalid)

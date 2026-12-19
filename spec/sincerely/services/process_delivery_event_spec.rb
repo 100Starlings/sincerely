@@ -49,6 +49,31 @@ describe Sincerely::Services::ProcessDeliveryEvent do
       end
     end
 
+    context 'when the caller shares the notifications' do
+      subject(:process) { described_class.call(event:, notifications:) }
+
+      let(:event_type) { 'delivery' }
+      let(:notifications) { {} }
+
+      before { allow(Notification).to receive(:find_by).and_call_original }
+
+      it 'keeps the notification it found, by message id' do
+        expect(notifications.fetch(message_id)).to eq(notification)
+      end
+
+      it 'reuses it for the next event of the message' do
+        described_class.call(event: event_double(event_type: 'open'), notifications:)
+
+        expect(Notification).not_to have_received(:find_by)
+      end
+
+      it 'remembers a message it did not send' do
+        2.times { described_class.call(event: event_double(message_id: 'unknown'), notifications:) }
+
+        expect(Notification).to have_received(:find_by).with(message_id: 'unknown').once
+      end
+    end
+
     context 'when the event has no message id' do
       let(:message_id) { nil }
       let(:event_type) { 'delivery' }
