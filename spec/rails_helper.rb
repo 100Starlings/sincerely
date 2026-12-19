@@ -21,6 +21,8 @@ class TestApp < Rails::Application
   config.active_record.maintain_test_schema = false
   config.paths['config/database'] = [File.expand_path('config/database.yml', __dir__)]
   config.paths['config/routes.rb'] = []
+  # As in apps on Rails 7.1+ defaults: commit callbacks run on the first instance saved per row.
+  config.active_record.run_commit_callbacks_on_first_saved_instances_in_transaction = true
 end
 
 Rails.application.initialize!
