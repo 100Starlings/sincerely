@@ -22,7 +22,7 @@ module Sincerely
       def initialize(api_key:, secret_key:, api_url: nil)
         @api_key = api_key
         @secret_key = secret_key
-        base_uri = http_uri(api_url.presence || DEFAULT_API_URL)
+        base_uri = https_uri(api_url.presence || DEFAULT_API_URL)
         raise DeliveryError::Permanent, "Invalid Mailjet api_url: #{api_url.inspect}" unless base_uri
 
         @uri = base_uri.merge(SEND_PATH)
@@ -39,11 +39,11 @@ module Sincerely
 
       private
 
-      # The URL only if it is HTTP(S) with a host: anything else would fail at send time, or send
-      # the credentials over another protocol.
-      def http_uri(url)
+      # The URL only if it is HTTPS with a host: anything else would fail at send time, or send the
+      # credentials in cleartext.
+      def https_uri(url)
         uri = URI.parse(url)
-        uri if uri.is_a?(URI::HTTP) && uri.host.present?
+        uri if uri.is_a?(URI::HTTPS) && uri.host.present?
       rescue URI::InvalidURIError
         nil
       end
@@ -52,7 +52,7 @@ module Sincerely
         request = Net::HTTP::Post.new(@uri, 'Content-Type' => 'application/json')
         request.basic_auth(@api_key, @secret_key)
         request.body = body
-        Net::HTTP.start(@uri.host, @uri.port, use_ssl: @uri.scheme == 'https', **TIMEOUTS) do |http|
+        Net::HTTP.start(@uri.host, @uri.port, use_ssl: true, **TIMEOUTS) do |http|
           http.request(request)
         end
       rescue *NETWORK_ERRORS => e
