@@ -79,9 +79,10 @@ module Sincerely
         "att#{index + 1}"
       end
 
+      # Matched like the mail gem does for SES, so 'BASE64' or :base64 aren't encoded twice.
       def base64_content(attachment)
         content = attachment['content'].to_s
-        attachment['encoding'] == 'base64' ? content.gsub(/\s/, '') : Base64.strict_encode64(content)
+        attachment['encoding'].to_s.casecmp?('base64') ? content.gsub(/\s/, '') : Base64.strict_encode64(content)
       end
     end
   end

@@ -98,6 +98,18 @@ RSpec.describe Sincerely::DeliverySystems::EmailMailjet do
     end
   end
 
+  context 'with an attachment whose encoding is not lowercase or not a string' do
+    ['BASE64', :base64].each do |encoding|
+      it "keeps base64 content declared as #{encoding.inspect} as is" do
+        notification.delivery_options[:attachments] =
+          [{ variable: 'photo', filename: 'photo.png', mime_type: 'image/png', content: 'iVBORw0K', encoding: }]
+        deliver
+
+        expect(sent_message[:InlinedAttachments].first[:Base64Content]).to eq('iVBORw0K')
+      end
+    end
+  end
+
   context 'with an address that is not usable' do
     [nil, '', 'foo', 'foo bar'].each do |address|
       it "rejects the sender #{address.inspect} without sending" do
