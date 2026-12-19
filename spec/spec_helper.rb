@@ -7,6 +7,7 @@ require 'sincerely'
 require 'database_cleaner/active_record'
 require 'generator_spec'
 require 'action_controller'
+require 'webmock/rspec'
 
 require 'support/database_config'
 require 'support/notification'
