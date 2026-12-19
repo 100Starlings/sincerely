@@ -11,10 +11,11 @@ Sincerely is a versatile Ruby gem designed for creating, delivering and monitori
 6. [Notification states](#notification-states)
 7. [Callbacks](#callbacks)
 8. [Delivery failure event](#delivery-failure-event)
-9. [How to Run Tests](#how-to-run-tests)
-10. [Guide for Contributing](#guide-for-contributing)
-11. [How to Contact Us](#how-to-contact-us)
-12. [License](#license)
+9. [Upgrading](#upgrading)
+10. [How to Run Tests](#how-to-run-tests)
+11. [Guide for Contributing](#guide-for-contributing)
+12. [How to Contact Us](#how-to-contact-us)
+13. [License](#license)
 
 ## Installation
 Sincerely works with Rails 7.1 onwards. Run:
@@ -289,6 +290,19 @@ end
 An error raised by a subscriber does not interrupt the delivery flow: the state change is already committed, so Sincerely reports the error through `Rails.error` and logs it instead of raising it.
 
 The event name is also available as `Sincerely::Mixins::DeliveryFailureEvent::DELIVERY_FAILED_EVENT`.
+
+## Upgrading
+
+### To 2.1.0
+* Add the index on `message_id` if your notifications table was created by an earlier version of the generator (see `Getting Started`).
+* `opened`, `clicked` and `complained` can now follow `accepted` directly. If you count or filter notifications by state, expect those transitions.
+* If your app calls `deliver` inside a transaction or `with_lock`, move it out (see `Usage`): a delivery event that arrives before the commit is ignored.
+* When switching to Mailjet, set its options (see `Configuration`) and handle `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient` where your app retries or rejects failed deliveries, for example in a delivery job's lists of errors.
+
+### To 2.0.0
+* Rails 7.1 or later is required.
+* `deliver` now increments `delivery_attempts`. If your app counts attempts itself, stop doing so, or each attempt is counted twice.
+* `error_message` now also holds the reason of bounces and complaints, not only of rejections.
 
 
 ## How to Run Tests
