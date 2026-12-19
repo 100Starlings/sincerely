@@ -61,7 +61,9 @@ defaults: &defaults
   notification_model_name: Notification
 ```
 
-2. You need to set the delivery system for each delivery methods (email/sms/push) by setting the `delivery_methods` option in the `config/sincerely.yml` file. Please note that right now the gem supports only AWS SES email notification (`Sincerely::DeliverySystems::EmailAwsSes` module).
+2. You need to set the delivery system for each delivery method (email/sms/push) in the `delivery_methods` option of the `config/sincerely.yml` file. Email can be sent through Amazon SES (`Sincerely::DeliverySystems::EmailAwsSes`) or Mailjet (`Sincerely::DeliverySystems::EmailMailjet`), one of them per app.
+
+### Amazon SES
 
 ```
 # config/sincerely.yml
@@ -87,6 +89,27 @@ defaults: &defaults
 Sincerely uses the `aws-sdk-sesv2` gem to send emails. See [sesv2](https://docs.aws.amazon.com/sdk-for-ruby/v3/api/Aws/SESV2.html) for details.
 
 Furthermore you need to configure Amazon SES to be able to send emails, see [SES](https://docs.aws.amazon.com/ses/latest/dg/Welcome.html) for details.
+
+### Mailjet
+
+```
+# config/sincerely.yml
+defaults: &defaults
+  delivery_methods:
+    email:
+      delivery_system: Sincerely::DeliverySystems::EmailMailjet
+      options:
+        api_key: <%= ENV['MAILJET_API_KEY'] %>
+        secret_key: <%= ENV['MAILJET_SECRET_KEY'] %>
+        webhook_username: <%= ENV['MAILJET_WEBHOOK_USERNAME'] %>
+        webhook_password: <%= ENV['MAILJET_WEBHOOK_PASSWORD'] %>
+```
+
+* `api_key`, `secret_key`: your Mailjet API key and secret key
+* `webhook_username`, `webhook_password`: credentials you choose for the webhook described in the `Callbacks` section, which answers 401 while they are not set
+* `api_url`: optional, the API host for accounts outside Mailjet's default region, for example `https://api.us.mailjet.com`. Only HTTPS is accepted, as the requests carry your keys
+
+Sincerely sends through Mailjet's [Send API v3.1](https://dev.mailjet.com/docs/email-api/send-api-v31/send-basic-email) with its own HTTP client, so no extra gem is needed. Templates are rendered by Sincerely, as with SES; Mailjet-hosted templates are not used. Mailjet rejects an email with neither text nor HTML content.
 
 ## Usage
 
@@ -124,7 +147,7 @@ Notification.create(
 )
 ```
 * `recipient`: recipient of the notification
-* `notification_type`: email/sms/push (please note that right now the gem supports only AWS SES email notifications)
+* `notification_type`: email/sms/push (email is the type with delivery systems: Amazon SES or Mailjet)
 * `template`: template to generate the notification content
 * `delivery_options`: options for the associated template (`EmailLiquidTemplate` supports (i) the `template_data` option which contains the parameter hash for the liquid template defined in the html_content field of the associated template, (ii) the `subject` option which overwrites the subject defined in the associated template)
 
