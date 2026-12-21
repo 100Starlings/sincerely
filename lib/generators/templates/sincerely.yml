@@ -8,20 +8,11 @@ defaults: &defaults
         access_key_id: <%%= ENV['AWS_ACCESS_KEY_ID'] %>
         secret_access_key: <%%= ENV['AWS_SECRET_ACCESS_KEY'] %>
         configuration_set_name: config_set
-    # sms:
-    #   delivery_system: Sincerely::DeliverySystems::SmsImiConnect
-    #   options:
-    #     sandbox: false
-    #     api_version: v2
-    #     # Set region to match your Webex tenant, e.g. uk
-    #     api_key: <%%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
-    #     sender: <%%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 test:
   <<: *defaults
 
 development:
   <<: *defaults
-<%% if ENV['SMS_SANDBOX_API_KEY'].present? || ENV['SMS_SANDBOX_SENDER'].present? %>
   delivery_methods:
     <<: *delivery_methods
     sms:
@@ -30,7 +21,6 @@ development:
         sandbox: true
         api_key: <%%= ENV['SMS_SANDBOX_API_KEY'].to_json %>
         sender: <%%= ENV['SMS_SANDBOX_SENDER'].to_json %>
-<%% end %>
 
 staging:
   <<: *defaults
