@@ -32,6 +32,8 @@ module Sincerely
         @notification = notification
         @options = (options || {}).symbolize_keys
         @sandbox = self.class.sandbox?(@options[:sandbox])
+        @client = Client.new(api_key: @options[:api_key], sandbox: @sandbox,
+                             api_version: @options[:api_version], region: @options[:region])
       end
 
       def deliver
@@ -39,7 +41,7 @@ module Sincerely
 
         # Claim before HTTP. Hosts should deliver after their transaction commits.
         payload = claim
-        message_id = Client.new(api_key: options[:api_key], sandbox: @sandbox).submit(payload)
+        message_id = @client.submit(payload)
         notification.assign_attributes(message_id:, sent_at: Time.current, delivery_system: provider,
                                        error_message: nil)
         notification.set_accepted!
@@ -94,17 +96,19 @@ module Sincerely
         text = notification.render_content(:text)
         raise DeliveryError, 'Empty SMS' if text.blank?
 
-        return sandbox_payload(sender, text) if @sandbox
+        return v1_payload(sender, text) if @client.v1?
 
         JSON.generate(from: sender, channel: 'sms', content: { type: 'text', text: },
                       to: [{ msisdn: [notification.recipient] }])
       end
 
-      def sandbox_payload(sender, text)
-        raise DeliveryError, 'Sandbox SMS exceeds 1024 characters' if text.length > 1024
+      def v1_payload(sender, text)
+        limit = @sandbox ? 1024 : 4000
+        raise DeliveryError, "SMS exceeds #{limit} characters" if text.length > limit
 
-        JSON.generate(from: sender, to: notification.recipient, content: text,
-                      contentType: text.ascii_only? ? 'TEXT' : 'UNICODE')
+        type = text.ascii_only? ? 'text' : 'unicode'
+        type = type.upcase if @sandbox
+        JSON.generate(from: sender, to: notification.recipient, content: text, contentType: type)
       end
 
       def record_failure(error_message, rejected: false)

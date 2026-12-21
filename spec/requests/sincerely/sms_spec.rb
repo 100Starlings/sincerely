@@ -31,8 +31,8 @@ RSpec.describe 'SMS delivery', type: :request do
     expect(notification.reload).to have_attributes(accepted_attributes)
   end
 
-  def expected_request
-    stub_request(:post, gateway::ENDPOINT).with(
+  def expected_request(endpoint = gateway::ENDPOINT)
+    stub_request(:post, endpoint).with(
       headers: { 'key' => 'fake', 'Content-Type' => 'application/json' },
       body: { from: 'Example', channel: 'sms', content: { type: 'text', text: 'Hi Sam' }, to: [{ msisdn: [number] }] }
     ) { |request| !request.headers.key?('Authorization') }.to_return(queued)
@@ -172,6 +172,69 @@ RSpec.describe 'SMS delivery', type: :request do
     expect(response.body).to include('***0124')
   end
 
+  context 'with production v1' do
+    before { options.merge!('sandbox' => false, 'api_version' => 'v1') }
+
+    def v1_request(host, sender, content, type)
+      stub_request(:post, "https://#{host}/v1/sms/messages").with(
+        headers: { 'Authorization' => 'fake', 'Content-Type' => 'application/json' },
+        body: { from: sender, to: number, content:, contentType: type }
+      ) { |request| !request.headers.key?('Key') }
+    end
+
+    it 'uses the existing host by default and accepts a v1 response without status' do
+      v1_request('api.imiconnect.io', 'Example', 'Hi Sam', 'text').to_return(status: 202, body: '{"messageId":"abc"}')
+      notification.deliver
+      expect(notification.reload).to have_attributes(accepted_attributes)
+    end
+
+    it 'honors regional routing and approved template senders for Unicode' do
+      options.merge!('region' => 'uk', 'allowed_senders' => ['Other'])
+      template.update!(sender: 'Other', text_content: 'Olá')
+      v1_request('api.uk.webexconnect.io', 'Other', 'Olá', 'unicode').to_return(queued)
+      notification.deliver
+      expect(notification.reload).to be_accepted
+    end
+
+    it 'allows 4000 rendered characters' do
+      notification.update!(delivery_options: { template_data: { name: 'x' * 3997 } })
+      v1_request('api.imiconnect.io', 'Example', "Hi #{'x' * 3997}", 'text').to_return(queued)
+      notification.deliver
+      expect(notification.reload).to be_accepted
+    end
+
+    it 'rejects more than 4000 characters before claiming the notification' do
+      notification.update!(delivery_options: { template_data: { name: 'x' * 3998 } })
+      expect { notification.deliver }.to raise_error(gateway::DeliveryError, /4000/)
+      expect(notification.reload.error_message).to be_nil
+    end
+
+    it 'does not treat a 200 response as v1 acceptance' do
+      v1_request('api.imiconnect.io', 'Example', 'Hi Sam', 'text').to_return(status: 200, body: '{"messageId":"abc"}')
+      expect { notification.deliver }.to raise_error(gateway::Unconfirmed)
+    end
+  end
+
+  it 'supports explicit v2 on a regional endpoint' do
+    options.merge!('api_version' => 'v2', 'region' => 'eu')
+    request = expected_request('https://api.eu.webexconnect.io/v2/messages')
+    notification.deliver
+    expect(request).to have_been_requested.once
+  end
+
+  [
+    { 'sandbox' => true, 'api_version' => 'v2' },
+    { 'sandbox' => true, 'region' => 'uk' },
+    { 'api_version' => 'v3' },
+    { 'region' => 'us.example.com' }
+  ].each do |invalid|
+    it "rejects #{invalid.inspect} before claiming the notification" do
+      options.merge!(invalid)
+      expect { notification.deliver }.to raise_error(gateway::DeliveryError)
+      expect(notification.reload.error_message).to be_nil
+    end
+  end
+
   context 'with Webex Connect sandbox enabled' do
     before do
       options['sandbox'] = true
@@ -194,6 +257,7 @@ RSpec.describe 'SMS delivery', type: :request do
     end
 
     it 'sends Unicode content through the manual form' do
+      options['api_version'] = 'v1'
       sandbox_request('Hi José', 'UNICODE').to_return(queued)
       post '/sincerely/send', params: { template_id: template.id, recipients: number, template_data: { name: 'José' } }
       expect(response.parsed_body).to include('sent' => 1, 'failed' => 0)

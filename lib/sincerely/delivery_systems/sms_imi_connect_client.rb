@@ -7,15 +7,23 @@ module Sincerely
   module DeliverySystems
     class SmsImiConnect
       class Client
-        def initialize(api_key:, sandbox:)
+        REGIONS = %w[au ca eu in sg uk us].freeze
+        PATHS = { 'v1' => '/v1/sms/messages', 'v2' => '/v2/messages' }.freeze
+
+        def initialize(api_key:, sandbox:, api_version: nil, region: nil)
           @api_key = api_key
-          @sandbox = sandbox
+          default_version = sandbox ? 'v1' : 'v2'
+          @version = api_version.nil? ? default_version : api_version.to_s
+          @endpoint = resolve_endpoint(sandbox, region&.to_s)
+        end
+
+        def v1?
+          @version == 'v1'
         end
 
         def submit(body)
-          endpoint = @sandbox ? SANDBOX_ENDPOINT : ENDPOINT
           request = Net::HTTP::Post.new(endpoint, 'Content-Type' => 'application/json')
-          request[@sandbox ? 'Authorization' : 'key'] = @api_key
+          request[v1? ? 'Authorization' : 'key'] = @api_key
           request.body = body
           settings = { use_ssl: true, open_timeout: 5, read_timeout: 10, write_timeout: 10, max_retries: 0 }
           response = Net::HTTP.start(endpoint.host, endpoint.port, **settings) { |http| http.request(request) }
@@ -26,6 +34,23 @@ module Sincerely
         end
 
         private
+
+        attr_reader :endpoint
+
+        def resolve_endpoint(sandbox, region)
+          path = PATHS.fetch(@version) { raise DeliveryError, 'SMS api_version must be v1 or v2' }
+          if sandbox
+            raise DeliveryError, 'Webex sandbox only supports v1' unless v1?
+            raise DeliveryError, 'Webex sandbox only supports the us region' unless region.nil? || region == 'us'
+
+            return SANDBOX_ENDPOINT
+          end
+
+          return URI.join(ENDPOINT, path) if region.nil?
+          raise DeliveryError, 'Unsupported Webex SMS region' unless REGIONS.include?(region)
+
+          URI("https://api.#{region}.webexconnect.io#{path}")
+        end
 
         def parse_response(response)
           case response.code.to_i
@@ -63,9 +88,9 @@ module Sincerely
         def accepted_id(result, code)
           raise Unconfirmed, PENDING unless result.is_a?(Hash)
 
-          status = result.fetch('status', @sandbox ? 'queued' : nil)
+          queued = v1? ? (code == 202 && result.fetch('status', 'queued') == 'queued') : result['status'] == 'queued'
           id = result['messageId']
-          return id if status == 'queued' && id.is_a?(String) && id.present? && (!@sandbox || code == 202)
+          return id if queued && id.is_a?(String) && id.present?
 
           raise Unconfirmed, PENDING
         end
