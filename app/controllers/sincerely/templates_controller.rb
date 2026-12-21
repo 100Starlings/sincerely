@@ -4,6 +4,7 @@ module Sincerely
   class TemplatesController < ApplicationController
     include Concerns::Pagination
 
+    before_action :check_channel, only: %i[new create]
     before_action :set_template, only: %i[show edit update preview]
 
     def index
@@ -16,13 +17,14 @@ module Sincerely
     end
 
     def new
-      @template = Sincerely::Templates::EmailLiquidTemplate.new
+      @template = template_class.new
     end
 
     def edit; end
 
     def create
-      @template = Sincerely::Templates::EmailLiquidTemplate.new(template_params)
+      @template = template_class.new
+      @template.assign_attributes(template_params)
 
       if @template.save
         redirect_to template_path(@template), notice: 'Template created successfully'
@@ -51,11 +53,24 @@ module Sincerely
 
     private
 
+    def check_channel
+      return if params[:channel].blank? || params[:channel] == 'email'
+      return if params[:channel] == 'sms' && Sincerely.sms_enabled?
+
+      head :bad_request
+    end
+
+    def template_class
+      params[:channel] == 'sms' ? Templates::SmsLiquidTemplate : Templates::EmailLiquidTemplate
+    end
+
     def set_template
       @template = Sincerely::Templates::NotificationTemplate.find(params[:id])
     end
 
     def template_params
+      return params.require(:template).permit(:name, :text_content) if @template.is_a?(Templates::SmsLiquidTemplate)
+
       params.require(:template).permit(:name, :subject, :sender, :html_content, :text_content)
     end
 

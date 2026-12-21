@@ -114,6 +114,26 @@ RSpec.describe 'SMS delivery', type: :request do
     expect(notification.reload.error_message).to eq(gateway::PENDING)
   end
 
+  it 'shows only the text fields' do
+    get '/sincerely/templates/new', params: { channel: 'sms' }
+    expect(response.body).to include('template[text_content]')
+    expect(response.body).not_to include('template[html_content]')
+  end
+
+  it 'creates a template and escapes the preview' do
+    post '/sincerely/templates', params: { channel: 'sms', template: { name: 'Test', text_content: '{{ name }}' } }
+    expect(response).to have_http_status(:redirect)
+    get "/sincerely/templates/#{Sincerely::Templates::SmsLiquidTemplate.last.id}/preview",
+        params: { sample_data: '{"name":"<script>"}' }
+    expect(response.body).to include('&lt;script&gt;')
+  end
+
+  it 'blocks SMS template creation while disabled' do
+    options.clear
+    post '/sincerely/templates', params: { channel: 'sms', template: { name: 'Test', text_content: 'Hi' } }
+    expect(response).to have_http_status(:bad_request)
+  end
+
   it 'ignores SES events for SMS records with a matching provider ID' do
     notification.update!(delivery_state: 'accepted', message_id: 'abc')
     event = Sincerely::Services::Events::AwsSesEvent.new('eventType' => 'Delivery', 'mail' => { 'messageId' => 'abc' })

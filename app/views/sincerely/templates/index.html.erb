@@ -6,6 +6,9 @@
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">All Templates</h2>
+    <% if Sincerely.sms_enabled? %>
+      <a href="<%= new_template_path(channel: 'sms') %>" class="btn btn-primary">New SMS Template</a>
+    <% end %>
     <a href="<%= new_template_path %>" class="btn btn-primary">
       <%= inline_svg 'sincerely/plus' %>
       New Template
@@ -26,7 +29,7 @@
         <% @templates.each do |template| %>
           <tr>
             <td><strong><%= template.name %></strong></td>
-            <td><%= truncate(template.subject, length: 50) %></td>
+            <td><%= template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : truncate(template.subject, length: 50) %></td>
             <td><%= truncate(template.sender, length: 30) %></td>
             <td><%= template.created_at.strftime('%b %d, %Y') %></td>
             <td class="actions-cell">

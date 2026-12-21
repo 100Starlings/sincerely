@@ -5,7 +5,7 @@
     </button>
     <h1 class="page-title"><%= @template.name %></h1>
   </div>
-  <p class="page-subtitle"><%= @template.sender %></p>
+  <p class="page-subtitle"><%= @template.sender.presence || 'Configured sender' %></p>
 </div>
 
 <div class="grid grid-2">
@@ -20,11 +20,11 @@
     <div class="details-grid">
       <div class="detail-row">
         <span class="detail-label">Subject</span>
-        <span class="detail-value"><%= @template.subject %></span>
+        <span class="detail-value"><%= @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : @template.subject %></span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Sender</span>
-        <span class="detail-value"><%= @template.sender %></span>
+        <span class="detail-value"><%= @template.sender.presence || 'Configured sender' %></span>
       </div>
       <div class="detail-row">
         <span class="detail-label">Created</span>
@@ -50,6 +50,7 @@
   </div>
 </div>
 
+<% unless @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">HTML Content</h2>
@@ -58,6 +59,7 @@
     <pre><%= @template.html_content %></pre>
   </div>
 </div>
+<% end %>
 
 <div class="card">
   <div class="card-header">
