@@ -71,7 +71,7 @@ The [sandbox v1 API](https://developers.webexconnect.io/reference/sandbox-post_v
 
 ### Test SMS in the Rails sandbox
 
-Use [sincerely_sandbox](https://github.com/100Starlings/sincerely_sandbox) for integration testing. Clone it alongside this repository so its Gemfile loads `../sincerely`. Follow the sandbox README to set up Rails and add the two sandbox credentials to the application's ignored `.env.local` file. Check the result in Webex or the Rails console because the dashboard history filters by email address.
+Use [sincerely_sandbox](https://github.com/100Starlings/sincerely_sandbox) for integration testing. Clone it alongside this repository so its Gemfile loads `../sincerely`. Follow the sandbox README to set up Rails and add the two sandbox credentials to the application's ignored `.env.local` file. Set `SANDBOX_MODE=local` to see SMS in the dashboard history. In the sandbox's other mode the history is filtered by the user's email address, so check the result in Webex or the Rails console.
 
 For offline tests in this gem, run `bundle exec rspec spec/requests/sincerely/sms_spec.rb`. The specs stub Webex requests and require no credentials.
 
