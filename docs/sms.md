@@ -102,12 +102,15 @@ Production v1 accepts up to 4,000 rendered characters. It sends a single recipie
 {"from":"Example","channel":"sms","content":{"type":"text","text":"Hello Sam"},"to":[{"msisdn":["+447700900123"]}]}
 ```
 
-| Outcome | Persisted record and caller behavior |
-| --- | --- |
-| v1 HTTP 202 or v2 HTTP success with status queued, both with a nonblank messageId | Persist message_id, delivery_system = imi_connect and sent_at with the set_accepted! transition in one transaction. Clear previous errors. Only a receipt could establish delivered. |
-| HTTP 4xx except 408 and 429 | Save a safe error code, transition to rejected, instrument `delivery_failed.sincerely` and raise a typed error. |
-| HTTP 429 | Save a safe error code, retain draft and raise a classified error. Let the host decide when to retry a confirmed refusal. |
-| Timeout, HTTP 5xx, malformed response, missing ID or uncertain submission | Mark for reconciliation using a safe error code and raise. Block blind retries because the provider may already have queued the SMS. |
+| Outcome | Persisted record and caller behavior | Error raised |
+| --- | --- | --- |
+| v1 HTTP 202 or v2 HTTP success with status queued, both with a nonblank messageId | Persist message_id, delivery_system = imi_connect and sent_at with the set_accepted! transition in one transaction. Clear previous errors. Only a receipt could establish delivered. | None |
+| HTTP 4xx except 408 and 429 | Save a safe error code, transition to rejected, and instrument `delivery_failed.sincerely`. | `Rejected`, permanent |
+| HTTP 429 | Save a safe error code and retain draft. Let the host decide when to retry a confirmed refusal. | `RateLimited`, transient |
+| Network error, HTTP 408 or 5xx, malformed response, missing ID or uncertain submission | Mark for reconciliation using a safe error code. Block blind retries because the provider may already have queued the SMS. | `Unconfirmed`, permanent |
+| Invalid configuration, number, sender or content | Nothing is submitted and the state does not change. | `Sincerely::DeliveryError::Permanent` |
+
+Permanent errors are `Sincerely::DeliveryError::Permanent` and transient ones `Sincerely::DeliveryError::Transient`. `Rejected`, `RateLimited` and `Unconfirmed` are defined in `Sincerely::DeliverySystems::SmsImiConnect`. All expose the HTTP `status`, which is nil when there was no response.
 
 Each `deliver` call that reaches the SMS adapter increments delivery_attempts, including calls the adapter skips or blocks before submission.
 

@@ -2,7 +2,7 @@
 [SMS setup and architecture guide](docs/sms.md)
 
 ## Introduction
-Sincerely is a Rails engine for sending email through AWS SES and SMS through IMI Connect.
+Sincerely is a Rails engine for sending email through Amazon SES or Mailjet, and SMS through Webex Connect (IMI Connect).
 
 ## Table of Contents
 1. [Installation](#installation)
@@ -64,7 +64,7 @@ defaults: &defaults
   notification_model_name: Notification
 ```
 
-2. You need to set the delivery system for each delivery method (email/sms/push) in the `delivery_methods` option of the `config/sincerely.yml` file. Email can be sent through Amazon SES (`Sincerely::DeliverySystems::EmailAwsSes`) or Mailjet (`Sincerely::DeliverySystems::EmailMailjet`), one of them per app. SMS is optional and sent through Webex Connect, formerly IMI Connect (`Sincerely::DeliverySystems::SmsImiConnect`).
+2. You need to set the delivery system for each delivery method (email/sms/push) in the `delivery_methods` option of the `config/sincerely.yml` file. Email can be sent through Amazon SES (`Sincerely::DeliverySystems::EmailAwsSes`) or Mailjet (`Sincerely::DeliverySystems::EmailMailjet`), one of them per app. SMS is optional and sent through Webex Connect, also called IMI Connect (`Sincerely::DeliverySystems::SmsImiConnect`).
 
 ### Amazon SES
 
@@ -80,13 +80,6 @@ defaults: &defaults
         secret_access_key: your_secret_access_key
         configuration_set_name: config_set
         topic_arn: arn:aws:sns:region:account-id:your-topic
-    sms:
-      delivery_system: Sincerely::DeliverySystems::SmsImiConnect
-      options:
-        sandbox: false
-        api_version: v2
-        api_key: <%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
-        sender: <%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 ```
 
 * `region`: the AWS region to connect to
@@ -119,6 +112,31 @@ defaults: &defaults
 * `api_url`: optional, the API host for accounts outside Mailjet's default region, for example `https://api.us.mailjet.com`. Only HTTPS is accepted, as the requests carry your keys
 
 Sincerely sends through Mailjet's [Send API v3.1](https://dev.mailjet.com/docs/email-api/send-api-v31/send-basic-email) with its own HTTP client, so no extra gem is needed. Templates are rendered by Sincerely, as with SES; Mailjet-hosted templates are not used. Mailjet rejects an email with neither text nor HTML content.
+
+### SMS (Webex Connect)
+
+Add `sms` next to `email`:
+
+```
+# config/sincerely.yml
+defaults: &defaults
+  delivery_methods:
+    sms:
+      delivery_system: Sincerely::DeliverySystems::SmsImiConnect
+      options:
+        sandbox: false
+        api_version: v2
+        api_key: <%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
+        sender: <%= ENV['SMS_GATEWAY_SENDER'].to_json %>
+```
+
+* `sandbox`: `true` sends through the Webex Connect sandbox, only to verified numbers
+* `api_version`: `v1` or `v2`, the default in production. The sandbox only supports `v1`
+* `region`: optional, the region of your Webex tenant, for example `uk`
+* `api_key`: the service key
+* `sender`: the approved sender
+
+See the [sandbox setup](docs/sms.md#webex-connect-sandbox) and the [production configuration, with a Ruby example](docs/sms.md#configuration-and-usage).
 
 ## Usage
 
@@ -167,9 +185,9 @@ Notification.create(
 notification.deliver
 ```
 
-`deliver` raises when the delivery system cannot send the notification. With Mailjet the error tells whether it is worth retrying:
-* `Sincerely::DeliveryError::Permanent`: it would fail again, for example an invalid address, rejected credentials or an invalid `api_url`. Mailjet may also have accepted the message without returning its id; it is permanent too, so the email is not sent twice
-* `Sincerely::DeliveryError::Transient`: it may succeed later, for example a rate limit, a Mailjet outage or a network error
+`deliver` raises when the delivery system cannot send the notification. With Mailjet and SMS the error tells whether it is worth retrying:
+* `Sincerely::DeliveryError::Permanent`: it would fail again, for example an invalid address, rejected credentials or an invalid `api_url`. Mailjet may also have accepted the message without returning its id; it is permanent too, so the email is not sent twice. With SMS, it is raised when Webex Connect rejects the message (`SmsImiConnect::Rejected`), when the configuration or the message is invalid, and when the submission could not be confirmed (`SmsImiConnect::Unconfirmed`), network errors and provider outages included, as the SMS may already have been queued
+* `Sincerely::DeliveryError::Transient`: it may succeed later, for example a rate limit, a Mailjet outage or a network error. With SMS, only a rate limit (`SmsImiConnect::RateLimited`)
 
 Both expose the provider's HTTP `status`, when there is one. With SES, `deliver` raises the `aws-sdk-sesv2` errors.
 
@@ -189,7 +207,7 @@ Call `deliver` outside database transactions and row locks (`with_lock`): it wai
 
 ## Notification states
 * `draft`: default state, notification is not yet sent
-* `accepted`: the delivery system took the message and will attempt to deliver it to the recipient’s mail server. With SES, its send event sets it; with Mailjet, which publishes no such event, the successful API call does
+* `accepted`: the delivery system took the message and will attempt to deliver it to the recipient. With SES, its send event sets it; with Mailjet, which publishes no such event, and with SMS, the successful API call does
 * `rejected`: notification is rejected by the delivery system
 * `delivered`: notification is successfully delivered by the delivery system
 * `bounced`: notification is bounced (ie when an email cannot be delivered to the recipient)
@@ -305,7 +323,7 @@ The event name is also available as `Sincerely::Mixins::DeliveryFailureEvent::DE
 * Add the index on `message_id` if your notifications table was created by an earlier version of the generator (see `Getting Started`).
 * `opened`, `clicked` and `complained` can now follow `accepted` directly. If you count or filter notifications by state, expect those transitions.
 * If your app calls `deliver` inside a transaction or `with_lock`, move it out (see `Usage`): a delivery event that arrives before the commit is ignored.
-* When switching to Mailjet, set its options (see `Configuration`) and handle `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient` where your app retries or rejects failed deliveries, for example in a delivery job's lists of errors.
+* When switching to Mailjet or adding SMS, set its options (see `Configuration`) and handle `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient` where your app retries or rejects failed deliveries, for example in a delivery job's lists of errors.
 
 ### To 2.0.0
 * Rails 7.1 or later is required.
