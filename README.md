@@ -53,7 +53,7 @@ defaults: &defaults
   notification_model_name: Notification
 ```
 
-2. Configure the channels you use in `config/sincerely.yml`. For SMS, follow the [sandbox setup](docs/sms.md#webex-connect-sandbox) or the [v2 configuration and Ruby example](docs/sms.md#configuration-and-usage).
+2. Configure the channels you use in `config/sincerely.yml`. For SMS, follow the [sandbox setup](docs/sms.md#webex-connect-sandbox) or the [production v1 or v2 configuration and Ruby example](docs/sms.md#configuration-and-usage).
 
 ```
 # config/sincerely.yml
@@ -71,6 +71,7 @@ defaults: &defaults
       delivery_system: Sincerely::DeliverySystems::SmsImiConnect
       options:
         sandbox: false
+        api_version: v2
         api_key: <%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
         sender: <%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 ```

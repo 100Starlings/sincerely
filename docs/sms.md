@@ -26,7 +26,7 @@ Paths below are relative to the sibling collectplus checkout at `65e7266671`. Th
 
 ## Configuration and usage
 
-Add this block under the appropriate environment in config/sincerely.yml. Merge the sms entry with existing email settings. Use an approved sender and keep the key in the host secret store. Both values enable the UI. Ruby callers can supply a template sender listed in the optional `options.allowed_senders` array.
+This example uses production v1 for a UK tenant. Choose the region that hosts your account. Add this block under the appropriate environment in config/sincerely.yml. Merge the sms entry with existing email settings. Use an approved sender and keep the key in the host secret store. Both values enable the UI. Ruby callers can supply a template sender listed in the optional `options.allowed_senders` array.
 
 ```yaml
 delivery_methods:
@@ -34,6 +34,8 @@ delivery_methods:
     delivery_system: Sincerely::DeliverySystems::SmsImiConnect
     options:
       sandbox: false
+      api_version: v1
+      region: uk
       api_key: <%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
       sender: <%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 ```
@@ -73,7 +75,7 @@ development:
 
 Restart Rails. Check that **Send** displays **SMS sandbox** before sending. Choose an SMS template and a single verified number in international format. Confirm that the notification shows `imi_connect_sandbox`, a message ID and accepted status. Verify the text on the handset. If the result is uncertain, check Webex before retrying.
 
-The [sandbox v1 API](https://developers.webexconnect.io/reference/sandbox-post_v1-sms-messages) uses `https://api.us.webexconnect.io/v1/sms/messages`. Sandbox requests put the service key directly in the Authorization header. The adapter always uses the provisioned sender, limits rendered text to 1,024 characters and uses UNICODE for non-ASCII text. It expects HTTP 202 and a messageId. A sandbox error never triggers a production retry. Sandbox success does not verify the v2 request format.
+The [sandbox v1 API](https://developers.webexconnect.io/reference/sandbox-post_v1-sms-messages) uses `https://api.us.webexconnect.io/v1/sms/messages`. Sandbox requests put the service key directly in the Authorization header. The adapter always uses the provisioned sender, limits rendered text to 1,024 characters and uses UNICODE for non-ASCII text. It expects HTTP 202 and a messageId. A sandbox error never triggers a production retry. Test production credentials and routing separately.
 
 ### Test SMS in the Rails sandbox
 
@@ -85,10 +87,11 @@ For offline tests in this gem, run `bundle exec rspec spec/requests/sincerely/sm
 
 A live send from the Rails sandbox succeeded using the v1 service key directly in `Authorization`. The automated suite checks both header formats with mocked requests.
 
-| Mode | Endpoint | Authentication header | Credentials |
+| Mode | Endpoint without a region | Authentication header | Credentials |
 | --- | --- | --- | --- |
 | Sandbox (`true`) | `api.us.webexconnect.io/v1/sms/messages` | `Authorization: <service key>` | `SMS_SANDBOX_API_KEY`, `SMS_SANDBOX_SENDER` |
-| Production (`false` or omitted) | `api.imiconnect.io/v2/messages` | `key: <service key>` | `SMS_GATEWAY_API_KEY`, `SMS_GATEWAY_SENDER` |
+| Production v1 | `api.imiconnect.io/v1/sms/messages` | `Authorization: <service key>` | `SMS_GATEWAY_API_KEY`, `SMS_GATEWAY_SENDER` |
+| Production v2 (default) | `api.imiconnect.io/v2/messages` | `key: <service key>` | `SMS_GATEWAY_API_KEY`, `SMS_GATEWAY_SENDER` |
 
 - If `Sincerely.sms_sandbox?` is true and `Sincerely.sms_enabled?` is false, check that the host loaded both settings. Restart the console or server after editing them.
 - For HTTP 403 with Webex code 7001, check the selected service and its current key. Supply the raw key without a Bearer prefix. Older clients using the v2 header in sandbox mode must be updated.
@@ -97,9 +100,11 @@ A live send from the Rails sandbox succeeded using the v1 service key directly i
 
 ## Production gateway behavior
 
-Omitting `sandbox` or setting it to false selects v2. Use separate credentials for production.
+With `sandbox: false` or no sandbox option, the adapter uses production credentials. Set `api_version: v1` to use [Send SMS v1](https://developers.webexconnect.io/reference/send-sms-api-v1), or use `v2` for [Send Message v2](https://developers.webexconnect.io/reference/send-sms-message-api-v2). Omitting the version preserves the existing defaults of v2 in production and v1 in sandbox.
 
-[SmsImiConnect](../lib/sincerely/delivery_systems/sms_imi_connect.rb) renders plain text, validates the sender and number, and submits JSON to `https://api.imiconnect.io/v2/messages` with the API key in the key header. Example payload with fictional values follows.
+The optional SMS `region` selects `api.<region>.webexconnect.io` for either production version. Supported values are `au`, `ca`, `eu`, `in`, `sg`, `uk` and `us`. Check the [Webex tenant endpoints](https://developers.webexconnect.io/reference/know-your-api-endpoints) before selecting one. Omit the region for the legacy `api.imiconnect.io` host. Sandbox mode always uses the US sandbox endpoint and rejects v2 or a non-US region. Unsupported settings raise a delivery error before submission.
+
+Production v1 accepts up to 4,000 rendered characters. It sends a single recipient string and plain content with `contentType` set to `text` or `unicode`. An HTTP 202 response with a message ID indicates acceptance. Production v2 uses the following payload shape.
 
 ```json
 {"from":"Example","channel":"sms","content":{"type":"text","text":"Hello Sam"},"to":[{"msisdn":["+447700900123"]}]}
@@ -107,7 +112,7 @@ Omitting `sandbox` or setting it to false selects v2. Use separate credentials f
 
 | Outcome | Persisted record and caller behavior |
 | --- | --- |
-| HTTP success, status queued and nonblank messageId | Persist message_id, delivery_system = imi_connect and sent_at with the set_accepted! transition in one transaction. Clear previous errors. Only a receipt could establish delivered. |
+| v1 HTTP 202 or v2 HTTP success with status queued, both with a nonblank messageId | Persist message_id, delivery_system = imi_connect and sent_at with the set_accepted! transition in one transaction. Clear previous errors. Only a receipt could establish delivered. |
 | HTTP 4xx except 408 and 429 | Increment delivery_attempts, save a safe error code, transition to rejected and raise a typed error. |
 | HTTP 429 | Count the failure, retain draft and raise a classified error. Let the host decide when to retry a confirmed refusal. |
 | Timeout, HTTP 5xx, malformed response, missing ID or uncertain submission | Mark for reconciliation using a safe error code and raise. Block blind retries because the provider may already have queued the SMS. |
@@ -116,4 +121,4 @@ A row lock protects a claim stored in error_message before submission. A second 
 
 ## Before enabling production
 
-Test v2 separately with a service enabled for SMS, an approved sender and a consenting recipient. Confirm the configured endpoint matches the account region. Check costs, limits and log access before sending. Compare the saved message ID with the provider log and verify receipt on the phone. Keep production credentials separate from the sandbox service.
+Test the selected production version separately with a service enabled for SMS, an approved sender and a consenting recipient. Confirm the configured endpoint matches the account region. Check costs, limits and log access before sending. Compare the saved message ID with the provider log and verify receipt on the phone. Keep production credentials separate from the sandbox service.

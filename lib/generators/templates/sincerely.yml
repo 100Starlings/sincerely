@@ -11,6 +11,9 @@ defaults: &defaults
     # sms:
     #   delivery_system: Sincerely::DeliverySystems::SmsImiConnect
     #   options:
+    #     sandbox: false
+    #     api_version: v2
+    #     # Set region to match your Webex tenant, e.g. uk
     #     api_key: <%%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
     #     sender: <%%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 test:
