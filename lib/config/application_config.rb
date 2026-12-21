@@ -18,6 +18,13 @@ module Sincerely
       method.dig('options', 'api_key').present? && method.dig('options', 'sender').present?
     end
 
+    def sms_sandbox?
+      method = config.delivery_methods&.dig('sms')
+      return false unless method && method['delivery_system'] == DeliverySystems::SmsImiConnect.name
+
+      DeliverySystems::SmsImiConnect.sandbox?(method.dig('options', 'sandbox'))
+    end
+
     # Dashboard authentication hook
     attr_accessor :authenticate_with
   end

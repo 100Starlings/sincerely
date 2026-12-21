@@ -4,6 +4,13 @@
     <span class="recipients-limit">Max 50 recipients</span>
   </div>
 
+  <% if Sincerely.sms_sandbox? %>
+    <p class="form-hint" role="status">
+      <strong>SMS sandbox</strong> · Webex sends real messages to verified numbers only.
+      Email delivery is unchanged.
+    </p>
+  <% end %>
+
   <div class="send-form">
     <div class="form-group">
       <label class="form-label">Template</label>

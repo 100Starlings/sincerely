@@ -1,13 +1,13 @@
 # frozen_string_literal: true
 
-require 'net/http'
-require 'json'
+require_relative 'sms_imi_connect_client'
 
 module Sincerely
   module DeliverySystems
     class SmsImiConnect
       NUMBER = /\A\+[1-9]\d{1,14}\z/
       ENDPOINT = URI('https://api.imiconnect.io/v2/messages')
+      SANDBOX_ENDPOINT = URI('https://api.us.webexconnect.io/v1/sms/messages')
       PENDING = 'sms_submission_unconfirmed'
       LIMITED = 'sms_rate_limited'
 
@@ -16,6 +16,14 @@ module Sincerely
       class RateLimited < DeliveryError; end
       class Unconfirmed < DeliveryError; end
 
+      def self.sandbox?(value)
+        case value
+        when true, 'true' then true
+        when false, 'false', nil then false
+        else raise DeliveryError, 'SMS sandbox must be true or false'
+        end
+      end
+
       def self.call(notification:, options: {})
         new(notification, options).deliver
       end
@@ -23,6 +31,7 @@ module Sincerely
       def initialize(notification, options)
         @notification = notification
         @options = (options || {}).symbolize_keys
+        @sandbox = self.class.sandbox?(@options[:sandbox])
       end
 
       def deliver
@@ -30,12 +39,12 @@ module Sincerely
 
         # Claim before HTTP. Hosts should deliver after their transaction commits.
         payload = claim
-        message_id = submit(payload)
-        notification.assign_attributes(message_id:, sent_at: Time.current, delivery_system: 'imi_connect',
+        message_id = Client.new(api_key: options[:api_key], sandbox: @sandbox).submit(payload)
+        notification.assign_attributes(message_id:, sent_at: Time.current, delivery_system: provider,
                                        error_message: nil)
         notification.set_accepted!
-      rescue Rejected
-        record_failure('sms_rejected')
+      rescue Rejected => e
+        record_failure(e.message, rejected: true)
         raise
       rescue RateLimited
         record_failure(LIMITED)
@@ -48,6 +57,10 @@ module Sincerely
       private
 
       attr_reader :notification, :options
+
+      def provider
+        @sandbox ? 'imi_connect_sandbox' : 'imi_connect'
+      end
 
       def claim
         raise DeliveryError, 'Save the SMS before delivery' unless notification.persisted?
@@ -74,45 +87,30 @@ module Sincerely
           raise DeliveryError, 'SMS cannot include attachments'
         end
 
-        sender = template.sender.presence || options[:sender]
+        sender = @sandbox ? options[:sender] : (template.sender.presence || options[:sender])
         allowed = [options[:sender], *options[:allowed_senders]]
         raise DeliveryError, 'Invalid SMS sender' if sender.blank? || allowed.exclude?(sender)
 
         text = notification.render_content(:text)
         raise DeliveryError, 'Empty SMS' if text.blank?
 
+        return sandbox_payload(sender, text) if @sandbox
+
         JSON.generate(from: sender, channel: 'sms', content: { type: 'text', text: },
                       to: [{ msisdn: [notification.recipient] }])
       end
 
-      def submit(body)
-        request = Net::HTTP::Post.new(ENDPOINT, 'Content-Type' => 'application/json', 'key' => options[:api_key])
-        request.body = body
-        settings = { use_ssl: true, open_timeout: 5, read_timeout: 10, write_timeout: 10, max_retries: 0 }
-        response = Net::HTTP.start(ENDPOINT.host, ENDPOINT.port, **settings) { |http| http.request(request) }
-        parse_response(response)
-      rescue JSON::ParserError, IOError, SystemCallError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError,
-             Net::ProtocolError
-        raise Unconfirmed, PENDING, cause: nil
+      def sandbox_payload(sender, text)
+        raise DeliveryError, 'Sandbox SMS exceeds 1024 characters' if text.length > 1024
+
+        JSON.generate(from: sender, to: notification.recipient, content: text,
+                      contentType: text.ascii_only? ? 'TEXT' : 'UNICODE')
       end
 
-      def parse_response(response)
-        case response.code.to_i
-        when 429 then raise RateLimited, LIMITED
-        when 408 then raise Unconfirmed, PENDING
-        when 400..499 then raise Rejected, 'SMS rejected'
-        when 200..299
-          result = JSON.parse(response.body.to_s)
-          id = result['messageId'] if result.is_a?(Hash) && result['status'] == 'queued'
-          return id if id.is_a?(String) && id.present?
-        end
-        raise Unconfirmed, PENDING
-      end
-
-      def record_failure(error_message)
+      def record_failure(error_message, rejected: false)
         notification.error_message = error_message
         notification.delivery_attempts = notification.delivery_attempts.to_i + 1
-        error_message == 'sms_rejected' ? notification.set_rejected! : notification.save!
+        rejected ? notification.set_rejected! : notification.save!
       end
     end
   end

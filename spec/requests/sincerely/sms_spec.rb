@@ -35,7 +35,7 @@ RSpec.describe 'SMS delivery', type: :request do
     stub_request(:post, gateway::ENDPOINT).with(
       headers: { 'key' => 'fake', 'Content-Type' => 'application/json' },
       body: { from: 'Example', channel: 'sms', content: { type: 'text', text: 'Hi Sam' }, to: [{ msisdn: [number] }] }
-    ).to_return(queued)
+    ) { |request| !request.headers.key?('Authorization') }.to_return(queued)
   end
 
   def accepted_attributes
@@ -88,7 +88,7 @@ RSpec.describe 'SMS delivery', type: :request do
     stub_request(:post, gateway::ENDPOINT).to_return(status: 403, body: 'sensitive')
     expect { notification.deliver }.to raise_error(gateway::Rejected)
     expect(notification.reload).to have_attributes(delivery_state: 'rejected', delivery_attempts: 1,
-                                                   error_message: 'sms_rejected')
+                                                   error_message: 'SMS rejected (HTTP 403)')
   end
 
   it 'permits a later retry after a rate limit' do
@@ -170,5 +170,74 @@ RSpec.describe 'SMS delivery', type: :request do
                                       template_data: { name: 'Sam' } }
     expect(response.parsed_body).to include('sent' => 1, 'failed' => 1)
     expect(response.body).to include('***0124')
+  end
+
+  context 'with Webex Connect sandbox enabled' do
+    before do
+      options['sandbox'] = true
+      options['sender'] = '+15550000000'
+    end
+
+    def sandbox_request(content = 'Hi Sam', type = 'TEXT')
+      stub_request(:post, 'https://api.us.webexconnect.io/v1/sms/messages').with(
+        headers: { 'Authorization' => 'fake', 'Content-Type' => 'application/json' },
+        body: { from: '+15550000000', to: number, content:, contentType: type }
+      ) { |request| !request.headers.key?('Key') }
+    end
+
+    it 'uses the provisioned sender and records v1 acceptance' do
+      template.update!(sender: 'Other')
+      sandbox_request.to_return(status: 202, body: '{"messageId":"test-id"}')
+      notification.deliver
+      expect(notification.reload).to have_attributes(accepted_attributes.merge(delivery_system: 'imi_connect_sandbox',
+                                                                               message_id: 'test-id'))
+    end
+
+    it 'sends Unicode content through the manual form' do
+      sandbox_request('Hi José', 'UNICODE').to_return(queued)
+      post '/sincerely/send', params: { template_id: template.id, recipients: number, template_data: { name: 'José' } }
+      expect(response.parsed_body).to include('sent' => 1, 'failed' => 0)
+    end
+
+    it 'warns that sandbox messages reach real phones' do
+      get '/sincerely/send'
+      expect(response.body).to include('SMS sandbox', 'verified numbers')
+    end
+
+    it 'checks the length after rendering' do
+      notification.update!(delivery_options: { template_data: { name: 'x' * 1022 } })
+      expect { notification.deliver }.to raise_error(gateway::DeliveryError, /1024/)
+    end
+
+    it 'reports authentication failures without echoing the response message' do
+      sandbox_request.to_return(status: 403, body: '{"code":"7001","message":"private details"}')
+      message = 'SMS rejected (HTTP 403), Webex 7001 (authentication failed)'
+      expect { notification.deliver }.to raise_error(gateway::Rejected, message)
+      expect(notification.reload.error_message).to eq(message)
+    end
+
+    it 'identifies an invalid field without exposing request data' do
+      sandbox_request.to_return(status: 400, body: '{"code":7004,"message":"private details: contentType"}')
+      message = 'SMS rejected (HTTP 400), Webex 7004 (invalid parameter contentType)'
+      expect { notification.deliver }.to raise_error(gateway::Rejected, message)
+      expect(notification.reload.error_message).to eq(message)
+    end
+
+    it 'does not fall back to v2 after a sandbox refusal' do
+      sandbox_request.to_return(status: 403)
+      expect { notification.deliver }.to raise_error(gateway::Rejected)
+      expect(notification.reload).to be_rejected
+    end
+
+    it 'blocks a second attempt after a response without a message ID' do
+      sandbox_request.to_return(status: 202, body: '{}')
+      expect { notification.deliver }.to raise_error(gateway::Unconfirmed)
+      expect { notification.reload.deliver }.to raise_error(gateway::DeliveryError, /previous/)
+    end
+
+    it 'fails closed for an invalid setting' do
+      options['sandbox'] = 'typo'
+      expect { notification.deliver }.to raise_error(gateway::DeliveryError, /sandbox/)
+    end
   end
 end
