@@ -30,6 +30,10 @@ module Sincerely
           EVENT_TYPES.fetch(name, name.presence)
         end
 
+        def notification_type
+          'email'
+        end
+
         def message_id
           event['MessageID']&.to_s.presence
         end
