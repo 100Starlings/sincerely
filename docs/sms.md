@@ -33,6 +33,7 @@ delivery_methods:
   sms:
     delivery_system: Sincerely::DeliverySystems::SmsImiConnect
     options:
+      sandbox: false
       api_key: <%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
       sender: <%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 ```
@@ -53,7 +54,50 @@ notification.deliver
 
 Existing installations need the standard [notification columns](../lib/generators/templates/notifications_create.rb.erb), including template_id, which older update migrations may omit. Check the text_content column length before saving long templates.
 
-## Gateway behavior
+## Webex Connect sandbox
+
+The sandbox sends real SMS to [verified phones](https://help.webexconnect.io/docs/sending-and-receiving-sms-using-sandbox). Use a sandbox service key and the assigned **From Number** or sender ID from the Webex sandbox SMS screen. Store these as `SMS_SANDBOX_API_KEY` and `SMS_SANDBOX_SENDER` in the Rails host's local development environment. Keep the key out of source control and chat.
+
+Newly generated configurations select the sandbox in development when either variable is set. Both values are needed for manual sends. Existing hosts should merge this entry into the development section of `config/sincerely.yml`, keeping any email settings.
+
+```yaml
+development:
+  delivery_methods:
+    sms:
+      delivery_system: Sincerely::DeliverySystems::SmsImiConnect
+      options:
+        sandbox: true
+        api_key: <%= ENV['SMS_SANDBOX_API_KEY'].to_json %>
+        sender: <%= ENV['SMS_SANDBOX_SENDER'].to_json %>
+```
+
+Restart Rails. Check that **Send** displays **SMS sandbox** before sending. Choose an SMS template and a single verified number in international format. Confirm that the notification shows `imi_connect_sandbox`, a message ID and accepted status. Verify the text on the handset. If the result is uncertain, check Webex before retrying.
+
+The [sandbox v1 API](https://developers.webexconnect.io/reference/sandbox-post_v1-sms-messages) uses `https://api.us.webexconnect.io/v1/sms/messages`. Sandbox requests put the service key directly in the Authorization header. The adapter always uses the provisioned sender, limits rendered text to 1,024 characters and uses UNICODE for non-ASCII text. It expects HTTP 202 and a messageId. A sandbox error never triggers a production retry. Sandbox success does not verify the v2 request format.
+
+### Test SMS in the Rails sandbox
+
+Use [sincerely_sandbox](https://github.com/100Starlings/sincerely_sandbox) for integration testing. Clone it alongside this repository so its Gemfile loads `../sincerely`. Follow the sandbox README to set up Rails and add the two sandbox credentials to the application's ignored `.env.local` file. Check the result in Webex or the Rails console because the dashboard history filters by email address.
+
+For offline tests in this gem, run `bundle exec rspec spec/requests/sincerely/sms_spec.rb`. The specs stub Webex requests and require no credentials.
+
+### Authentication and troubleshooting
+
+A live send from the Rails sandbox succeeded using the v1 service key directly in `Authorization`. The automated suite checks both header formats with mocked requests.
+
+| Mode | Endpoint | Authentication header | Credentials |
+| --- | --- | --- | --- |
+| Sandbox (`true`) | `api.us.webexconnect.io/v1/sms/messages` | `Authorization: <service key>` | `SMS_SANDBOX_API_KEY`, `SMS_SANDBOX_SENDER` |
+| Production (`false` or omitted) | `api.imiconnect.io/v2/messages` | `key: <service key>` | `SMS_GATEWAY_API_KEY`, `SMS_GATEWAY_SENDER` |
+
+- If `Sincerely.sms_sandbox?` is true and `Sincerely.sms_enabled?` is false, check that the host loaded both settings. Restart the console or server after editing them.
+- For HTTP 403 with Webex code 7001, check the selected service and its current key. Supply the raw key without a Bearer prefix. Older clients using the v2 header in sandbox mode must be updated.
+- For code 7004, check the reported parameter, assigned sender and verified international recipient. See the [Webex SMS v1 response examples](https://developers.webexconnect.io/reference/send-sms-api-v1).
+- A rejected notification is terminal. Correct the cause before creating a new one. For `sms_submission_unconfirmed`, check Webex logs first to avoid a duplicate.
+
+## Production gateway behavior
+
+Omitting `sandbox` or setting it to false selects v2. Use separate credentials for production.
 
 [SmsImiConnect](../lib/sincerely/delivery_systems/sms_imi_connect.rb) renders plain text, validates the sender and number, and submits JSON to `https://api.imiconnect.io/v2/messages` with the API key in the key header. Example payload with fictional values follows.
 
@@ -70,12 +114,6 @@ Existing installations need the standard [notification columns](../lib/generator
 
 A row lock protects a claim stored in error_message before submission. A second call skips accepted records. For `sms_submission_unconfirmed`, check the provider log before taking any action. Only clear the marker after confirming the provider never accepted the message. Creating a new record bypasses this protection. The host owns retries, access control and filtering sensitive Rails request parameters such as recipients and template_data.
 
-## Test access and rollout
+## Before enabling production
 
-**Offline development needs no account, secrets, AWS access or phone.** Use fake credentials and stub HTTP at the client boundary. Run `bundle exec rspec` from the gem root. Cover Liquid substitutions, blank output, missing config, invalid recipients, channel mismatch, payload and headers, each outcome above, duplicate sends and mixed manual-send results. Exercise template creation, preview and send in a test Rails host. Run existing SES specs with SMS disabled.
-
-**For one live smoke test**, ask the CollectPlus messaging owner for access to an existing non-production IMI service or a dedicated test service. Request an SMS-enabled API key, approved sender, confirmed endpoint and destination permissions. Check whether the service simulates delivery or bills real messages, and arrange a consenting test handset and access to provider logs. CollectPlus uses SMS_GATEWAY_API_KEY in the key header. SMS_GATEWAY_SENDER configures the default sender. No separate account password appears in the send path. Keep credentials in the host secret store.
-
-1. Restrict the test host to the test number and disable retries. Send one harmless unique message using the Ruby example.
-2. Match the saved message ID to the provider log and check accepted state and timestamp. If routed to a handset, verify sender and exact rendered text. A simulated queue response proves submission only.
-3. Confirm no sensitive data appeared in logs. Disable the SMS configuration and verify email still works. Keep production disabled until the owner confirms sender, costs, limits and handling of uncertain results.
+Test v2 separately with a service enabled for SMS, an approved sender and a consenting recipient. Confirm the configured endpoint matches the account region. Check costs, limits and log access before sending. Compare the saved message ID with the provider log and verify receipt on the phone. Keep production credentials separate from the sandbox service.

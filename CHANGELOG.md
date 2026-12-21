@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Send Liquid SMS templates through Webex Connect from Ruby or the dashboard. The default adapter uses the IMI Connect v2 endpoint.
+- Select the Webex Connect v1 sandbox with `sandbox: true` for verified test phones. See the [SMS setup guide](docs/sms.md#webex-connect-sandbox).
+- Record gateway acceptance, surface HTTP rejection codes and block automatic resubmission of notifications with an uncertain outcome.
+
 ## [1.2.0] - 2026-09-22
 
 ### Security
