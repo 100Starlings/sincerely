@@ -7,7 +7,7 @@ require 'rails_helper'
 describe Sincerely::Services::ProcessDeliveryEvent do
   # The common attributes come from the lets; the rest of the event contract answers nil unless given.
   def event_double(**attributes)
-    common = { event_type:, message_id:, recipient:, timestamp:, delivery_system: }
+    common = { event_type:, notification_type: 'email', message_id:, recipient:, timestamp:, delivery_system: }
     instance_double(Sincerely::Services::Events::BaseEvent,
                     Sincerely::Services::Events::BaseEvent::CONTRACT.index_with(nil).merge(common, attributes))
   end
@@ -46,6 +46,26 @@ describe Sincerely::Services::ProcessDeliveryEvent do
 
       it 'updates the status' do
         expect(notification.reload.accepted?).to be true
+      end
+    end
+
+    context 'when an SMS notification has the message id of an email event' do
+      let(:event_type) { 'delivery' }
+      let(:notification) { Notification.create(recipient:, notification_type: 'sms', message_id:) }
+
+      it 'ignores the event' do
+        expect(notification.reload).to be_draft
+        expect(Sincerely::DeliveryEvent.count).to eq(0)
+      end
+    end
+
+    context 'when the event has no notification type' do
+      let(:event_type) { 'delivery' }
+      let(:event) { event_double(notification_type: nil) }
+      let(:notification) { Notification.create(recipient:, notification_type: 'sms', message_id:) }
+
+      it 'matches the notification by message id only' do
+        expect(notification.reload).to be_delivered
       end
     end
 
