@@ -13,7 +13,7 @@ All notable changes to this project will be documented in this file.
 - Mailjet webhook, `Sincerely::Mixins::Webhooks::MailjetEvents`: receives Event API callbacks, single or grouped, authenticated with Basic Auth against the new `webhook_username` and `webhook_password` email options, and updates notifications and event records like the SES webhook. It answers 401 when the credentials are not configured.
 - `rails g sincerely:mailjet_webhook_controller NAME` generates the Mailjet webhook controller and its route.
 - The generated `sincerely.yml` shows the Mailjet configuration, commented out.
-- `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one.
+- `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one. The SMS errors follow it: `RateLimited` is transient; `Rejected`, configuration and validation errors are permanent, and so is `Unconfirmed`, as retrying it could send the SMS twice.
 - The notification page shows the notification's `error_message`, the reason it failed.
 
 ### Changed

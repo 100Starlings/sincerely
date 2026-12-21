@@ -121,6 +121,33 @@ RSpec.describe 'SMS delivery', type: :request do
     end
   end
 
+  {
+    { status: 403 } => %i[Rejected Permanent],
+    { status: 429 } => %i[RateLimited Transient],
+    { status: 408 } => %i[Unconfirmed Permanent],
+    { status: 500 } => %i[Unconfirmed Permanent],
+    { status: 202, body: '{"status":"queued"}' } => %i[Unconfirmed Permanent],
+    { status: 202, body: 'invalid json' } => %i[Unconfirmed Permanent]
+  }.each do |response, (error, kind)|
+    it "raises #{error}, a #{kind} delivery error with the HTTP status, after #{response}" do
+      stub_request(:post, gateway::ENDPOINT).to_return(response)
+      expect { notification.deliver }.to raise_error(gateway.const_get(error)) { |raised|
+        expect(raised).to be_a(Sincerely::DeliveryError.const_get(kind)).and have_attributes(status: response[:status])
+      }
+    end
+  end
+
+  it 'raises a permanent delivery error for a configuration problem' do
+    options.clear
+    expect { notification.deliver }.to raise_error(Sincerely::DeliveryError::Permanent, /API key/)
+  end
+
+  it 'does not confirm a submission answered with a malformed response' do
+    stub_request(:post, gateway::ENDPOINT).to_raise(Net::HTTPBadResponse)
+    expect { notification.deliver }.to raise_error(gateway::Unconfirmed) { |error| expect(error.status).to be_nil }
+    expect(notification.reload.error_message).to eq(gateway::PENDING)
+  end
+
   it 'keeps a reconciliation marker when the request times out' do
     stub_request(:post, gateway::ENDPOINT).to_timeout
     expect { notification.deliver }.to raise_error(gateway::Unconfirmed)

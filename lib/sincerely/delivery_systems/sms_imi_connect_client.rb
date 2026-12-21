@@ -29,8 +29,8 @@ module Sincerely
           settings = { use_ssl: true, open_timeout: 5, read_timeout: 10, write_timeout: 10, max_retries: 0 }
           response = Net::HTTP.start(endpoint.host, endpoint.port, **settings) { |http| http.request(request) }
           parse_response(response)
-        rescue JSON::ParserError, IOError, SystemCallError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError,
-               Net::ProtocolError
+        rescue IOError, SystemCallError, Timeout::Error, SocketError, OpenSSL::SSL::SSLError,
+               Net::ProtocolError, Net::HTTPBadResponse
           raise Unconfirmed, PENDING, cause: nil
         end
 
@@ -39,30 +39,36 @@ module Sincerely
         attr_reader :endpoint
 
         def resolve_endpoint(sandbox, region)
-          path = PATHS.fetch(@version) { raise DeliveryError, 'SMS api_version must be v1 or v2' }
+          path = PATHS.fetch(@version) { raise DeliveryError::Permanent, 'SMS api_version must be v1 or v2' }
           if sandbox
-            raise DeliveryError, 'Webex sandbox only supports v1' unless v1?
-            raise DeliveryError, 'Webex sandbox only supports the us region' unless region.nil? || region == 'us'
+            raise DeliveryError::Permanent, 'Webex sandbox only supports v1' unless v1?
+            unless [nil, 'us'].include?(region)
+              raise DeliveryError::Permanent, 'Webex sandbox only supports the us region'
+            end
 
             return SANDBOX_ENDPOINT
           end
 
           return URI.join(ENDPOINT, path) if region.nil?
-          raise DeliveryError, 'Unsupported Webex SMS region' unless REGIONS.include?(region)
+          raise DeliveryError::Permanent, 'Unsupported Webex SMS region' unless REGIONS.include?(region)
 
           URI("https://api.#{region}.webexconnect.io#{path}")
         end
 
         def parse_response(response)
-          case response.code.to_i
-          when 429 then raise RateLimited, LIMITED
-          when 408 then raise Unconfirmed, PENDING
-          when 400..499 then raise Rejected, rejection_message(response)
-          when 200..299
-            result = JSON.parse(response.body.to_s)
-            return accepted_id(result, response.code.to_i)
+          status = response.code.to_i
+          case status
+          when 200..299 then accepted_id(JSON.parse(response.body.to_s), status)
+          when 429 then raise RateLimited.new(LIMITED, status:)
+          when 400..407, 409..499 then raise Rejected.new(rejection_message(response), status:)
+          else raise unconfirmed(status)
           end
-          raise Unconfirmed, PENDING
+        rescue JSON::ParserError
+          raise unconfirmed(status), cause: nil
+        end
+
+        def unconfirmed(status)
+          Unconfirmed.new(PENDING, status:)
         end
 
         # Never expose the raw body. Provider messages can echo request data.
@@ -86,14 +92,14 @@ module Sincerely
           summary
         end
 
-        def accepted_id(result, code)
-          raise Unconfirmed, PENDING unless result.is_a?(Hash)
+        def accepted_id(result, status)
+          raise unconfirmed(status) unless result.is_a?(Hash)
 
-          queued = v1? ? (code == 202 && result.fetch('status', 'queued') == 'queued') : result['status'] == 'queued'
+          queued = v1? ? (status == 202 && result.fetch('status', 'queued') == 'queued') : result['status'] == 'queued'
           id = result['messageId']
           return id if queued && id.is_a?(String) && id.present?
 
-          raise Unconfirmed, PENDING
+          raise unconfirmed(status)
         end
       end
     end
