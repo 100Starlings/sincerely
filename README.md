@@ -101,10 +101,10 @@ defaults: &defaults
     email:
       delivery_system: Sincerely::DeliverySystems::EmailMailjet
       options:
-        api_key: <%= ENV['MAILJET_API_KEY'] %>
-        secret_key: <%= ENV['MAILJET_SECRET_KEY'] %>
-        webhook_username: <%= ENV['MAILJET_WEBHOOK_USERNAME'] %>
-        webhook_password: <%= ENV['MAILJET_WEBHOOK_PASSWORD'] %>
+        api_key: <%= ENV['MAILJET_API_KEY'].to_json %>
+        secret_key: <%= ENV['MAILJET_SECRET_KEY'].to_json %>
+        webhook_username: <%= ENV['MAILJET_WEBHOOK_USERNAME'].to_json %>
+        webhook_password: <%= ENV['MAILJET_WEBHOOK_PASSWORD'].to_json %>
 ```
 
 * `api_key`, `secret_key`: your Mailjet API key and secret key
