@@ -10,6 +10,16 @@ All notable changes to this project will be documented in this file.
 - Select the Webex Connect v1 sandbox with `sandbox: true` for verified test phones. See the [SMS setup guide](docs/sms.md#webex-connect-sandbox).
 - Record gateway acceptance, surface HTTP rejection codes and block automatic resubmission of notifications with an uncertain outcome.
 
+## [2.0.0] - 2026-12-18
+
+### Added
+- `delivery_failed.sincerely` event, instrumented through `ActiveSupport::Notifications` when a notification becomes `rejected`, `bounced` or `complained`, after the change is committed. Its payload holds the notification, its id, recipient, template name, state and reason. Host apps can subscribe to it to report failed emails. An error raised by a subscriber is reported through `Rails.error` and logged, instead of being raised to the caller (the webhook would answer 500 although the state change was already committed).
+
+### Changed
+- **Breaking**: Rails 7.1 or later is required. The gem already relied on `serialize ... coder: JSON`, added in Rails 7.1, so earlier versions were not actually supported.
+- **Breaking**: `NotificationModel#deliver` increments `delivery_attempts`. The column has always been part of the generated migration but was never filled. Apps that counted attempts themselves should stop doing so, or each attempt is counted twice.
+- `error_message` now also holds the reason of a bounce (its diagnostic code, or its bounce type and subtype) and of a complaint (its feedback type), not only of a rejection. It is saved together with the state change, so the failure event carries it. It is truncated to the column's limit (255 characters on MySQL), as a diagnostic code may be longer, and a blank reason is saved as `nil`.
+
 ## [1.2.0] - 2026-09-22
 
 ### Security

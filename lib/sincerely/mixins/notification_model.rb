@@ -2,6 +2,7 @@
 
 require 'aasm'
 require 'active_support/concern'
+require_relative 'delivery_failure_event'
 
 module Sincerely
   module Mixins
@@ -10,6 +11,7 @@ module Sincerely
 
       included do # rubocop:disable Metrics/BlockLength
         include AASM
+        include DeliveryFailureEvent
 
         serialize :delivery_options, coder: JSON
 
@@ -17,6 +19,13 @@ module Sincerely
 
         validates :recipient, presence: true
         validates :notification_type, inclusion: { in: %w[email sms push] }
+
+        normalizes :error_message, with: lambda { |message|
+          next if message.blank?
+
+          limit = columns_hash['error_message']&.limit
+          limit ? message.truncate(limit) : message
+        }
 
         aasm column: :delivery_state do # rubocop:disable Metrics/BlockLength
           state :draft, initial: true
@@ -84,6 +93,7 @@ module Sincerely
             raise Sincerely::Error, 'SMS template requires SMS delivery'
           end
 
+          increment!(:delivery_attempts) # rubocop:disable Rails/SkipsModelValidations
           call_delivery_method
         end
 

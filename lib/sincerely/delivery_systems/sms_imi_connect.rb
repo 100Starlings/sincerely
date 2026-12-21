@@ -113,7 +113,6 @@ module Sincerely
 
       def record_failure(error_message, rejected: false)
         notification.error_message = error_message
-        notification.delivery_attempts = notification.delivery_attempts.to_i + 1
         rejected ? notification.set_rejected! : notification.save!
       end
     end
