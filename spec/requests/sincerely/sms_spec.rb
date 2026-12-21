@@ -91,10 +91,25 @@ RSpec.describe 'SMS delivery', type: :request do
                                                    error_message: 'SMS rejected (HTTP 403)')
   end
 
+  it 'instruments delivery_failed.sincerely when the gateway refuses the SMS' do
+    stub_request(:post, gateway::ENDPOINT).to_return(status: 403)
+    payloads = delivery_failures { expect { notification.deliver }.to raise_error(gateway::Rejected) }
+    expect(payloads).to contain_exactly(
+      include(notification_id: notification.id, state: 'rejected', reason: 'SMS rejected (HTTP 403)')
+    )
+  end
+
+  def delivery_failures(&)
+    payloads = []
+    ActiveSupport::Notifications.subscribed(->(event) { payloads << event.payload }, 'delivery_failed.sincerely', &)
+    payloads
+  end
+
   it 'permits a later retry after a rate limit' do
     stub_request(:post, gateway::ENDPOINT).to_return({ status: 429 }, queued)
     expect { notification.deliver }.to raise_error(gateway::RateLimited)
     expect { notification.deliver }.to change(notification, :delivery_state).from('draft').to('accepted')
+    expect(notification.reload.delivery_attempts).to eq(2)
   end
 
   ['invalid json', '{"status":"queued"}', '{"status":"unexpected"}'].each do |body|
