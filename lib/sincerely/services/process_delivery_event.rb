@@ -66,8 +66,9 @@ module Sincerely
       end
 
       def notification
-        model = Sincerely.config.notification_model_name.constantize
-        @notification ||= model.find_by(message_id:)
+        return @notification if defined?(@notification)
+
+        @notification = Sincerely.notification_model.find_by(message_id:, notification_type: 'email')
       end
     end
   end

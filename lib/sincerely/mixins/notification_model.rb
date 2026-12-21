@@ -80,6 +80,10 @@ module Sincerely
         def deliver
           raise StandardError, "Delivery method not configured for #{notification_type}." if delivery_method.blank?
 
+          if notification_type != 'sms' && template.is_a?(Templates::SmsLiquidTemplate)
+            raise Sincerely::Error, 'SMS template requires SMS delivery'
+          end
+
           call_delivery_method
         end
 
