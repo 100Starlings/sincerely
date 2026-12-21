@@ -148,6 +148,20 @@ RSpec.describe 'SMS delivery', type: :request do
     expect(response.body).to include('&lt;script&gt;')
   end
 
+  it 'shows the submission error on the notification page' do
+    notification.update!(delivery_state: 'rejected', error_message: 'SMS rejected (HTTP 403)')
+    get "/sincerely/notifications/#{notification.id}"
+    expect(response.body.scan('SMS rejected (HTTP 403)').size).to eq(1)
+    expect(response.body).to include("Recipient · #{number}")
+  end
+
+  it 'shows the template without email-only fields' do
+    get "/sincerely/templates/#{template.id}"
+    expect(response.body).to include('<span class="detail-value">SMS</span>',
+                                     '<span class="detail-value">Configured sender</span>')
+    expect(response.body).not_to include('HTML Content')
+  end
+
   it 'hides SMS when disabled' do
     template
     options.clear
