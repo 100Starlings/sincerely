@@ -1,6 +1,8 @@
 # Sincerely
+[SMS setup and architecture guide](docs/sms.md)
+
 ## Introduction
-Sincerely is a versatile Ruby gem designed for creating, delivering and monitoring email, sms or push notifications.
+Sincerely is a Rails engine for sending email through AWS SES and SMS through IMI Connect.
 
 ## Table of Contents
 1. [Installation](#installation)
@@ -51,7 +53,7 @@ defaults: &defaults
   notification_model_name: Notification
 ```
 
-2. You need to set the delivery system for each delivery methods (email/sms/push) by setting the `delivery_methods` option in the `config/sincerely.yml` file. Please note that right now the gem supports only AWS SES email notification (`Sincerely::DeliverySystems::EmailAwsSes` module).
+2. Configure the channels you use in `config/sincerely.yml`. SMS is optional. See the [SMS setup and Ruby example](docs/sms.md#configuration-and-usage).
 
 ```
 # config/sincerely.yml
@@ -66,6 +68,10 @@ defaults: &defaults
         configuration_set_name: config_set
         topic_arn: arn:aws:sns:region:account-id:your-topic
     sms:
+      delivery_system: Sincerely::DeliverySystems::SmsImiConnect
+      options:
+        api_key: <%= ENV['SMS_GATEWAY_API_KEY'].to_json %>
+        sender: <%= ENV['SMS_GATEWAY_SENDER'].to_json %>
 ```
 
 * `region`: the AWS region to connect to
@@ -114,7 +120,7 @@ Notification.create(
 )
 ```
 * `recipient`: recipient of the notification
-* `notification_type`: email/sms/push (please note that right now the gem supports only AWS SES email notifications)
+* `notification_type`: email or sms. Push requires a custom adapter.
 * `template`: template to generate the notification content
 * `delivery_options`: options for the associated template (`EmailLiquidTemplate` supports (i) the `template_data` option which contains the parameter hash for the liquid template defined in the html_content field of the associated template, (ii) the `subject` option which overwrites the subject defined in the associated template)
 
