@@ -156,7 +156,7 @@ notification.deliver
 * `clicked`: notification is clicked
 * `complained`: notification is complained (ie when the recipient of your email marks your email as spam)
 
-Please note that the notification state is updated only if the event callback is configured. 
+SMS notifications become `accepted` or `rejected` when they are sent. Other state changes require the event callback to be configured.
 
 ## Callbacks
 

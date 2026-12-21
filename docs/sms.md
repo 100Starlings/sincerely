@@ -2,27 +2,19 @@
 
 Sincerely supports opt-in SMS submission through IMI Connect. A queued response means the provider accepted the request. Handset delivery receipts are outside this release.
 
-## Architecture for a CollectPlus developer
+## Architecture
 
-Start with one message. In CollectPlus, `SendVerificationSms` builds the final string, saves a Notification with the mobile number in `recipient` and the body in `options[:message]`, and enqueues its ID. In Sincerely, the host saves a Notification with a template reference and variables. The adapter asks the notification to render the body just before sending. That difference determines where to plug in SMS.
+The host saves a Notification with a template reference and variables. The adapter asks the notification to render the body just before sending.
 
-| Responsibility | CollectPlus | Sincerely |
-| --- | --- | --- |
-| Decide who gets what and when | A service such as `SendVerificationSms` handles business rules and throttling | The host Rails app owns triggers, consent, rate limits and job scheduling |
-| Store one send per recipient | `Notification` | A host model, defaulting to Notification, includes [NotificationModel](../lib/sincerely/mixins/notification_model.rb) for validation, JSON options, rendering, delivery and AASM states |
-| Select the delivery code | `SendNotificationJob` checks eligibility and selects a service | Calling `notification.deliver` synchronously looks up `delivery_methods[notification_type]` in [configuration](../lib/config/sincerely_config.rb) and calls the configured class with `notification:` and `options:` |
-| Compose content | The caller can supply final SMS text | [NotificationTemplate](../lib/sincerely/templates/notification_template.rb) uses the table's type column to load a subclass. That subclass selects [Liquid](../lib/sincerely/renderers/liquid.rb), which interpolates delivery_options.template_data |
-| Submit and record | `Notification::SendSmsNotification` calls `ImiApi::SmsGateway`, saves message ID and time, and counts failed attempts | [EmailAwsSes](../lib/sincerely/delivery_systems/email_aws_ses.rb) renders content, submits it and saves provider, message ID and time. SES events arrive separately through the [webhook](../lib/sincerely/mixins/webhooks/aws_ses_events.rb) |
+| Responsibility | Where it lives |
+| --- | --- |
+| Decide who gets what and when | The host Rails app owns triggers, consent, rate limits and job scheduling |
+| Store one send per recipient | A host model, defaulting to Notification, includes [NotificationModel](../lib/sincerely/mixins/notification_model.rb) for validation, JSON options, rendering, delivery and AASM states |
+| Select the delivery code | Calling `notification.deliver` synchronously looks up `delivery_methods[notification_type]` in [configuration](../lib/config/sincerely_config.rb) and calls the configured class with `notification:` and `options:` |
+| Compose content | [SmsLiquidTemplate](../lib/sincerely/templates/sms_liquid_template.rb) renders its text with [Liquid](../lib/sincerely/renderers/liquid.rb), which interpolates delivery_options.template_data |
+| Submit and record | [SmsImiConnect](../lib/sincerely/delivery_systems/sms_imi_connect.rb) validates and submits the message, then saves the provider, message ID, time and state |
 
 The Rails engine provides a second entry point. With SMS configured, choose **Templates → New SMS Template**, enter a name and text, and preview the saved message. In **Send**, select the SMS template first, then add international phone numbers with a leading + and no internal spaces. [SendController](../app/controllers/sincerely/send_controller.rb) derives the channel from the saved template and delivers synchronously to up to 50 distinct recipients.
-
-## CollectPlus reference
-
-Paths below are relative to the sibling collectplus checkout at `65e7266671`. The code selects IMI Connect. I found no BTI adapter in this path. Confirm the deployed tenant and service with the account owner before live testing.
-
-1. `app/services/send_verification_sms.rb` and `app/jobs/send_notification_job.rb` show creation, throttling and dispatch. Keep Sidekiq and verification logic in the host.
-2. `app/services/notification/send_sms_notification.rb` shows the persistence and failure handling.
-3. `app/services/imi_api/sms_gateway.rb` defines the wire format. `spec/services/imi_api/sms_gateway_spec.rb` provides payload examples. CollectPlus also supports correlation IDs, event-specific link shortening and click tracking. Defer these and branding switches until a host needs them.
 
 ## Configuration and usage
 
@@ -60,7 +52,7 @@ Existing installations need the standard [notification columns](../lib/generator
 
 The sandbox sends real SMS to [verified phones](https://help.webexconnect.io/docs/sending-and-receiving-sms-using-sandbox). Use a sandbox service key and the assigned **From Number** or sender ID from the Webex sandbox SMS screen. Store these as `SMS_SANDBOX_API_KEY` and `SMS_SANDBOX_SENDER` in the Rails host's local development environment. Keep the key out of source control and chat.
 
-Newly generated configurations select the sandbox in development when either variable is set. Both values are needed for manual sends. Existing hosts should merge this entry into the development section of `config/sincerely.yml`, keeping any email settings.
+Newly generated configurations select the sandbox in development. SMS stays hidden in the dashboard until both variables are set. Existing hosts should merge this entry into the development section of `config/sincerely.yml`, keeping any email settings.
 
 ```yaml
 development:
@@ -117,7 +109,7 @@ Production v1 accepts up to 4,000 rendered characters. It sends a single recipie
 | HTTP 429 | Save a safe error code, retain draft and raise a classified error. Let the host decide when to retry a confirmed refusal. |
 | Timeout, HTTP 5xx, malformed response, missing ID or uncertain submission | Mark for reconciliation using a safe error code and raise. Block blind retries because the provider may already have queued the SMS. |
 
-Every `deliver` call increments delivery_attempts, including calls that are skipped or blocked before submission.
+Each `deliver` call that reaches the SMS adapter increments delivery_attempts, including calls the adapter skips or blocks before submission.
 
 A row lock protects a claim stored in error_message before submission. A second call skips accepted records. For `sms_submission_unconfirmed`, check the provider log before taking any action. Only clear the marker after confirming the provider never accepted the message. Creating a new record bypasses this protection. The host owns retries, access control and filtering sensitive Rails request parameters such as recipients and template_data.
 
