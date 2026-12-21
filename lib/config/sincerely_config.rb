@@ -6,6 +6,9 @@ module Sincerely
   class SincerelyConfig < Anyway::Config
     config_name :sincerely
 
+    # Otherwise a credential such as "0123" becomes a number and "a,b" an array.
+    disable_auto_cast!
+
     attr_config(notification_model_name: 'Notification')
     attr_config(:delivery_methods)
 

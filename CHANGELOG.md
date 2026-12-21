@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.1.0] - 2026-12-19
 
 ### Added
 - Send Liquid SMS templates through Webex Connect from Ruby or the dashboard. The default adapter uses the IMI Connect v2 endpoint.
@@ -14,7 +14,9 @@ All notable changes to this project will be documented in this file.
 - `rails g sincerely:mailjet_webhook_controller NAME` generates the Mailjet webhook controller and its route.
 - The generated `sincerely.yml` shows the Mailjet configuration, commented out.
 - `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one. The SMS errors follow it: `RateLimited` is transient; `Rejected`, configuration and validation errors are permanent, and so is `Unconfirmed`, as retrying it could send the SMS twice.
+- `Sincerely::DeliverySystems::Base`, the class the SES, Mailjet and SMS delivery systems build on. A custom adapter can subclass it, setting `DELIVERY_SYSTEM` and implementing `send_message`.
 - The notification page shows the notification's `error_message`, the reason it failed.
+- The send page lists the failed recipients with the reason, when the delivery system raises a `Sincerely::DeliveryError`. Any other error still shows as `Delivery failed`. SMS numbers are masked.
 
 ### Changed
 - Open, click and complaint events also move a notification out of `accepted`: they imply the email was delivered, and the delivery event may arrive late or not be published at all. A complaint received that way now records its reason and instruments `delivery_failed.sincerely`.
@@ -28,6 +30,7 @@ All notable changes to this project will be documented in this file.
 - Event values longer than their column, such as a link with tracking parameters or a long user agent, are truncated to the column's limit instead of failing the insert on MySQL.
 - The SES webhook answers 403 instead of raising when the email delivery method or its options are not configured, and it can be included in a controller without CSRF protection, such as an `ActionController::API` one.
 - `delivery_options_hash` stringifies nested keys, so attachments added to `delivery_options` in place with symbol keys no longer break the delivery.
+- Text values in `sincerely.yml` are kept as written. An all-digit credential became a number, one with a comma an array, and `true` or `no` a boolean, so a webhook password like those never matched. Read credentials with `.to_json`, as YAML converts unquoted values too.
 - An SES bounce event without `bouncedRecipients` no longer raises: its bounce type and subtype become the reason.
 
 ## [2.0.0] - 2026-12-18

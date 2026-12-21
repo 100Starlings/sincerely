@@ -15,6 +15,7 @@
   const resultSuccess = document.getElementById('resultSuccess');
   const resultPartial = document.getElementById('resultPartial');
   const resultMessage = document.getElementById('resultMessage');
+  const resultErrors = document.getElementById('resultErrors');
   const resetButton = document.getElementById('resetButton');
   const sendForm = document.querySelector('.send-form');
 
@@ -98,6 +99,24 @@
     const div = document.createElement('div');
     div.textContent = text;
     return div.innerHTML.replace(/"/g, '&quot;');
+  }
+
+  // The server sends only the first errors. Their text can come from the provider, so it is never set as HTML.
+  function renderErrors(errors, failed) {
+    const lines = errors.map(({ recipient, error }) => {
+      const line = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = recipient;
+      line.append(name, `: ${error}`);
+      return line;
+    });
+    if (failed > errors.length) {
+      const more = document.createElement('li');
+      more.textContent = `and ${failed - errors.length} more`;
+      lines.push(more);
+    }
+    resultErrors.replaceChildren(...lines);
+    resultErrors.hidden = lines.length === 0;
   }
 
   function parseRecipients(input) {
@@ -239,9 +258,9 @@
       }
 
       if (sms && result.failed > 0) {
-        const masked = result.errors.map(error => error.recipient).join(', ');
-        resultMessage.append(' Check notification history before retrying. Affected numbers include ' + masked);
+        resultMessage.append('. Check notification history before retrying.');
       }
+      renderErrors(result.errors, result.failed);
       sendResult.style.display = 'flex';
     } catch (err) {
       console.error('Send failed:', err);
@@ -263,6 +282,7 @@
     templateVariables.style.display = 'none';
     variablesGrid.innerHTML = '';
     sendResult.style.display = 'none';
+    renderErrors([], 0);
     sendForm.style.display = 'block';
     sendButton.querySelector('.btn-text').style.display = 'inline';
     sendButton.querySelector('.btn-loader').style.display = 'none';
