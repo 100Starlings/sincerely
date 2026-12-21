@@ -59,6 +59,11 @@ RSpec.describe 'SMS delivery', type: :request do
     expect { notification.deliver }.to raise_error(Sincerely::Error, /SMS template/)
   end
 
+  it 'exposes text variables in the manual send form' do
+    get "/sincerely/send/template_variables/#{template.id}"
+    expect(response.parsed_body).to eq('variables' => ['name'])
+  end
+
   it 'rejects missing keys before submission' do
     options.clear
     expect { notification.deliver }.to raise_error(gateway::DeliveryError, /API key/)
@@ -128,6 +133,19 @@ RSpec.describe 'SMS delivery', type: :request do
     expect(response.body).to include('&lt;script&gt;')
   end
 
+  it 'hides SMS when disabled' do
+    template
+    options.clear
+    get '/sincerely/send'
+    expect(response.body).not_to include('Greeting')
+  end
+
+  it 'blocks SMS when disabled' do
+    options.clear
+    post '/sincerely/send', params: { template_id: template.id, recipients: number }
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
+
   it 'blocks SMS template creation while disabled' do
     options.clear
     post '/sincerely/templates', params: { channel: 'sms', template: { name: 'Test', text_content: 'Hi' } }
@@ -139,5 +157,18 @@ RSpec.describe 'SMS delivery', type: :request do
     event = Sincerely::Services::Events::AwsSesEvent.new('eventType' => 'Delivery', 'mail' => { 'messageId' => 'abc' })
     Sincerely::Services::ProcessDeliveryEvent.call(event:)
     expect(notification.reload).to be_accepted
+  end
+
+  it 'rejects mixed addresses before sending' do
+    post '/sincerely/send', params: { template_id: template.id, recipients: "#{number},a@b.com" }
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
+
+  it 'deduplicates numbers and masks failed recipients' do
+    stub_request(:post, gateway::ENDPOINT).to_return(queued, { status: 400 })
+    post '/sincerely/send', params: { template_id: template.id, recipients: "#{number},#{number},+447700900124",
+                                      template_data: { name: 'Sam' } }
+    expect(response.parsed_body).to include('sent' => 1, 'failed' => 1)
+    expect(response.body).to include('***0124')
   end
 end
