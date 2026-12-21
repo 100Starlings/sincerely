@@ -18,9 +18,33 @@ RSpec.describe Sincerely::Generators::InstallGenerator do
         run_generator
       end
 
+      def stub_sandbox_credentials
+        allow(ENV).to receive(:[]).and_call_original
+        allow(ENV).to receive(:[]).with('SMS_SANDBOX_API_KEY').and_return('fake')
+        allow(ENV).to receive(:[]).with('SMS_SANDBOX_SENDER').and_return('+15550000000')
+      end
+
+      it 'isolates sandbox credentials in development and retains email' do
+        stub_sandbox_credentials
+        config = generated_config
+        expect(config.dig('development', 'delivery_methods')).to include('sms', 'email')
+        expected = { 'sandbox' => true, 'api_key' => 'fake', 'sender' => '+15550000000' }
+        expect(config.dig('development', 'delivery_methods', 'sms', 'options')).to eq(expected)
+      end
+
+      it 'keeps sandbox credentials out of production' do
+        stub_sandbox_credentials
+        expect(generated_config.dig('production', 'delivery_methods')).not_to include('sms')
+      end
+
+      def generated_config
+        source = File.read(File.join(destination_root, 'config/sincerely.yml'))
+        YAML.safe_load(ERB.new(source).result, aliases: true)
+      end
+
       it 'creates the initializer file with the right content' do
         assert_file('config/sincerely.yml') do |content|
-          expect(content).to match(/model_name: Notification/)
+          expect(content).to include('model_name: Notification')
         end
       end
 

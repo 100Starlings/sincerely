@@ -1,10 +1,28 @@
 <div class="card">
   <div class="card-header">
-    <h2 class="card-title">Send Email</h2>
+    <h2 class="card-title">Send Notification</h2>
     <span class="recipients-limit">Max 50 recipients</span>
   </div>
 
+  <% if Sincerely.sms_enabled? && Sincerely.sms_sandbox? %>
+    <p class="form-hint" role="status">
+      <strong>SMS sandbox</strong> · Webex sends real messages to verified numbers only.
+      Email delivery is unchanged.
+    </p>
+  <% end %>
+
   <div class="send-form">
+    <div class="form-group">
+      <label class="form-label">Template</label>
+      <select class="form-control" id="templateSelect">
+        <option value="">Select a template...</option>
+        <% @templates.each do |template| %>
+          <% sms = template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
+          <option data-channel="<%= sms ? 'sms' : 'email' %>" value="<%= template.id %>"><%= 'SMS · ' if sms %><%= template.name %></option>
+        <% end %>
+      </select>
+    </div>
+
     <div class="form-group">
       <label class="form-label">Recipients</label>
       <div class="tags-input-container" id="tagsContainer">
@@ -17,18 +35,8 @@
           autocomplete="off"
         >
       </div>
-      <span class="form-hint">Type and press Enter, or paste multiple emails separated by comma or space</span>
+      <span class="form-hint">Type and press Enter, or paste multiple recipients separated by comma or space</span>
       <div class="recipients-count" id="recipientsCount">0 / 50 recipients</div>
-    </div>
-
-    <div class="form-group">
-      <label class="form-label">Template</label>
-      <select class="form-control" id="templateSelect">
-        <option value="">Select a template...</option>
-        <% @templates.each do |template| %>
-          <option value="<%= template.id %>"><%= template.name %></option>
-        <% end %>
-      </select>
     </div>
 
     <div class="template-variables" id="templateVariables" style="display: none;">
@@ -40,7 +48,7 @@
 
     <div class="form-actions">
       <button type="button" class="btn btn-primary" id="sendButton" disabled>
-        <span class="btn-text">Send Emails</span>
+        <span class="btn-text">Send Notifications</span>
         <span class="btn-loader" style="display: none;">
           <%= inline_svg 'sincerely/spinner' %>
           Sending...
@@ -52,7 +60,7 @@
   <div class="send-overlay" id="sendOverlay">
     <div class="send-progress">
       <%= inline_svg 'sincerely/progress_spinner' %>
-      <span class="progress-text">Sending emails...</span>
+      <span class="progress-text">Sending notifications...</span>
     </div>
   </div>
 

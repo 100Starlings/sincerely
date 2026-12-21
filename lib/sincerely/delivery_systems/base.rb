@@ -17,15 +17,20 @@ module Sincerely
         @options = (options || {}).symbolize_keys
       end
 
-      # DELIVERY_SYSTEM is read first, so an adapter without it fails before sending anything.
+      # delivery_system is read first, so an adapter without it fails before sending anything.
       def deliver
-        delivery_system = self.class::DELIVERY_SYSTEM
-        update_notification(send_message, delivery_system)
+        sent_through = delivery_system
+        update_notification(send_message, sent_through)
       end
 
       private
 
       attr_reader :notification, :template, :options
+
+      # What is saved in the notification. Override it when it depends on the options.
+      def delivery_system
+        self.class::DELIVERY_SYSTEM
+      end
 
       def send_message
         raise NotImplementedError, "#{self.class} must implement send_message"

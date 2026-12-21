@@ -12,6 +12,7 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
     it 'returns event properties' do
       expect(aws_ses_event).to have_attributes(
         event_type: 'send',
+        notification_type: 'email',
         message_id: 'EXAMPLE7c191be45-e9aedb9a-02f9-4d12-a87d-dd0099a07f8a-000000',
         recipient: 'recipient@example.com',
         timestamp: Time.parse('2016-10-14T05:02:16.645Z')

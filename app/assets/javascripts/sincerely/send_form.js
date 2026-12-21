@@ -18,33 +18,50 @@
   const resetButton = document.getElementById('resetButton');
   const sendForm = document.querySelector('.send-form');
 
-  function isValidEmail(email) {
-    return /^[^\s@]+@[^\s@]+$/.test(email);
+  let sms = false;
+  let loadingVariables = false;
+
+  function updateChannel() {
+    const next = templateSelect.selectedOptions[0]?.dataset.channel === 'sms';
+    if (next !== sms) {
+      recipients = [];
+      recipientInput.value = '';
+      renderTags();
+      updateCount();
+    }
+    sms = next;
+    recipientInput.placeholder = sms ? 'International number, e.g. +447700900123' : 'Enter email addresses...';
+    sendButton.querySelector('.btn-text').textContent = sms ? 'Send SMS' : 'Send Emails';
   }
 
-  function addRecipient(email) {
-    email = email.trim().toLowerCase();
-    if (!email || recipients.includes(email) || recipients.length >= MAX_RECIPIENTS) return false;
+  function isValidRecipient(recipient) {
+    if (sms) return /^\+[1-9]\d{1,14}$/.test(recipient);
+    return /^[^\s@]+@[^\s@]+$/.test(recipient);
+  }
 
-    recipients.push(email);
+  function addRecipient(recipient) {
+    recipient = recipient.trim().toLowerCase();
+    if (!recipient || recipients.includes(recipient) || recipients.length >= MAX_RECIPIENTS) return false;
+
+    recipients.push(recipient);
     renderTags();
     updateCount();
     updateSendButton();
     return true;
   }
 
-  function removeRecipient(email) {
-    recipients = recipients.filter(r => r !== email);
+  function removeRecipient(recipient) {
+    recipients = recipients.filter(r => r !== recipient);
     renderTags();
     updateCount();
     updateSendButton();
   }
 
   function renderTags() {
-    tagsList.innerHTML = recipients.map(email => `
-      <span class="tag ${isValidEmail(email) ? '' : 'invalid'}">
-        ${escapeHtml(email)}
-        <button type="button" class="tag-remove" data-email="${escapeHtml(email)}">
+    tagsList.innerHTML = recipients.map(recipient => `
+      <span class="tag ${isValidRecipient(recipient) ? '' : 'invalid'}">
+        ${escapeHtml(recipient)}
+        <button type="button" class="tag-remove" data-recipient="${escapeHtml(recipient)}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M18 6L6 18M6 6l12 12"></path>
           </svg>
@@ -55,7 +72,7 @@
     tagsList.querySelectorAll('.tag-remove').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        removeRecipient(btn.dataset.email);
+        removeRecipient(btn.dataset.recipient);
       });
     });
   }
@@ -72,20 +89,20 @@
   }
 
   function updateSendButton() {
-    const hasRecipients = recipients.filter(isValidEmail).length > 0;
+    const hasRecipients = recipients.filter(isValidRecipient).length > 0;
     const hasTemplate = templateSelect.value !== '';
-    sendButton.disabled = !hasRecipients || !hasTemplate;
+    sendButton.disabled = loadingVariables || !hasRecipients || !hasTemplate || (sms && !recipients.every(isValidRecipient));
   }
 
   function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;');
   }
 
-  function parseAndAddEmails(input) {
-    const emails = input.split(/[\s,;]+/).filter(e => e.trim());
-    emails.forEach(addRecipient);
+  function parseRecipients(input) {
+    const entries = input.split(/[\s,;]+/).filter(e => e.trim());
+    entries.forEach(addRecipient);
   }
 
   // Input handlers
@@ -94,7 +111,7 @@
       e.preventDefault();
       const value = recipientInput.value.trim();
       if (value) {
-        parseAndAddEmails(value);
+        parseRecipients(value);
         recipientInput.value = '';
       }
     } else if (e.key === 'Backspace' && !recipientInput.value && recipients.length) {
@@ -105,14 +122,14 @@
   recipientInput.addEventListener('paste', (e) => {
     e.preventDefault();
     const pastedText = e.clipboardData.getData('text');
-    parseAndAddEmails(pastedText);
+    parseRecipients(pastedText);
     recipientInput.value = '';
   });
 
   recipientInput.addEventListener('blur', () => {
     const value = recipientInput.value.trim();
     if (value) {
-      parseAndAddEmails(value);
+      parseRecipients(value);
       recipientInput.value = '';
     }
   });
@@ -123,6 +140,9 @@
 
   // Template selection
   templateSelect.addEventListener('change', async () => {
+    updateChannel();
+    variablesGrid.replaceChildren();
+    loadingVariables = Boolean(templateSelect.value);
     updateSendButton();
 
     const templateId = templateSelect.value;
@@ -136,6 +156,10 @@
       const response = await fetch(variablesUrl);
       const data = await response.json();
 
+      if (templateSelect.value !== templateId) return;
+      if (!response.ok) throw new Error('Unable to load variables');
+      loadingVariables = false;
+      updateSendButton();
       if (data.variables && data.variables.length > 0) {
         variablesGrid.innerHTML = data.variables.map(v => {
           const label = v.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -151,14 +175,15 @@
         templateVariables.style.display = 'none';
       }
     } catch (err) {
-      console.error('Failed to load template variables:', err);
+      if (templateSelect.value !== templateId) return;
+      alert('Failed to load template variables. Select a template again.');
       templateVariables.style.display = 'none';
     }
   });
 
   // Send handler
   sendButton.addEventListener('click', async () => {
-    const validRecipients = recipients.filter(isValidEmail);
+    const validRecipients = recipients.filter(isValidRecipient);
     if (validRecipients.length === 0) return;
 
     const templateId = templateSelect.value;
@@ -196,6 +221,9 @@
 
       const result = await response.json();
 
+      if (!response.ok || !result.success) throw new Error('Submission failed');
+      const summary = sms ? 'SMS accepted' : 'emails sent';
+
       // Hide loading, show result
       sendOverlay.classList.remove('active');
       sendForm.style.display = 'none';
@@ -203,13 +231,17 @@
       if (result.failed > 0) {
         resultSuccess.style.display = 'none';
         resultPartial.style.display = 'flex';
-        resultMessage.innerHTML = `<strong>${result.sent}</strong> emails sent, <span class="failed">${result.failed}</span> failed`;
+        resultMessage.innerHTML = `<strong>${result.sent}</strong> ${summary}, <span class="failed">${result.failed}</span> failed`;
       } else {
         resultSuccess.style.display = 'flex';
         resultPartial.style.display = 'none';
-        resultMessage.innerHTML = `<strong>${result.sent}</strong> emails sent successfully!`;
+        resultMessage.innerHTML = `<strong>${result.sent}</strong> ${summary} successfully!`;
       }
 
+      if (sms && result.failed > 0) {
+        const masked = result.errors.map(error => error.recipient).join(', ');
+        resultMessage.append(' Check notification history before retrying. Affected numbers include ' + masked);
+      }
       sendResult.style.display = 'flex';
     } catch (err) {
       console.error('Send failed:', err);
@@ -217,7 +249,7 @@
       sendButton.querySelector('.btn-text').style.display = 'inline';
       sendButton.querySelector('.btn-loader').style.display = 'none';
       sendButton.disabled = false;
-      alert('Failed to send emails. Please try again.');
+      alert('Submission failed. Check notification history before retrying.');
     }
   });
 
@@ -227,6 +259,7 @@
     renderTags();
     updateCount();
     templateSelect.value = '';
+    updateChannel();
     templateVariables.style.display = 'none';
     variablesGrid.innerHTML = '';
     sendResult.style.display = 'none';
@@ -238,6 +271,7 @@
   });
 
   // Initialize
+  updateChannel();
   updateCount();
   updateSendButton();
 })();

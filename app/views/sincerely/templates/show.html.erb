@@ -5,7 +5,7 @@
     </button>
     <h1 class="page-title"><%= @template.name %></h1>
   </div>
-  <p class="page-subtitle"><%= @template.sender %></p>
+  <p class="page-subtitle"><%= @template.sender.presence || 'Configured sender' %></p>
 </div>
 
 <div class="grid grid-2">
@@ -18,8 +18,8 @@
       </div>
     </div>
     <div class="details-grid">
-      <%= render 'sincerely/shared/detail_row', label: 'Subject', value: @template.subject %>
-      <%= render 'sincerely/shared/detail_row', label: 'Sender', value: @template.sender %>
+      <%= render 'sincerely/shared/detail_row', label: 'Subject', value: @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : @template.subject %>
+      <%= render 'sincerely/shared/detail_row', label: 'Sender', value: @template.sender.presence || 'Configured sender' %>
       <%= render 'sincerely/shared/detail_row', label: 'Created', value: @template.created_at.strftime('%b %d, %Y %H:%M') %>
       <%= render 'sincerely/shared/detail_row', label: 'Updated', value: @template.updated_at.strftime('%b %d, %Y %H:%M') %>
     </div>
@@ -38,6 +38,7 @@
   </div>
 </div>
 
+<% unless @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">HTML Content</h2>
@@ -46,6 +47,7 @@
     <pre><%= @template.html_content %></pre>
   </div>
 </div>
+<% end %>
 
 <div class="card">
   <div class="card-header">
