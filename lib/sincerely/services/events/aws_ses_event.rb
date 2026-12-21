@@ -35,6 +35,10 @@ module Sincerely
           self.class.event_type(event)
         end
 
+        def notification_type
+          'email'
+        end
+
         def message_id
           event.dig('mail', 'messageId')
         end

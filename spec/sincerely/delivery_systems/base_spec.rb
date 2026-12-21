@@ -31,6 +31,13 @@ RSpec.describe Sincerely::DeliverySystems::Base do
       )
     end
 
+    it 'lets the subclass choose its delivery system from the options' do
+      adapter = Class.new(delivery_system) { private def delivery_system = options[:name] }
+      adapter.call(notification:, options: { 'name' => 'chosen' })
+
+      expect(notification.reload.delivery_system).to eq('chosen')
+    end
+
     it 'works without options' do
       delivery_system.call(notification:)
 

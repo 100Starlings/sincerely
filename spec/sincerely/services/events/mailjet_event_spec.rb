@@ -12,9 +12,9 @@ RSpec.describe Sincerely::Services::Events::MailjetEvent do
 
     it 'is a delivery, keeping the SMTP reply' do
       expect(mailjet_event).to have_attributes(
-        event_type: 'delivery', message_id: '19421777835146490', recipient: 'api@mailjet.com',
-        timestamp: Time.at(1_433_333_949).utc, delivery_system: :mailjet, failure_reason: nil,
-        options: { 'smtp_reply' => 'sent (250 2.0.0 OK 1433333948 fa5si855896wjc.199 - gsmtp)' }
+        event_type: 'delivery', notification_type: 'email', message_id: '19421777835146490',
+        recipient: 'api@mailjet.com', timestamp: Time.at(1_433_333_949).utc, delivery_system: :mailjet,
+        options: { 'smtp_reply' => 'sent (250 2.0.0 OK 1433333948 fa5si855896wjc.199 - gsmtp)' }, failure_reason: nil
       )
     end
   end

@@ -16,8 +16,27 @@ module Sincerely
       (config.delivery_methods&.dig(notification_type.to_s, 'options') || {}).symbolize_keys
     end
 
+    def sms_enabled?
+      return false if sms_delivery_system.blank?
+      return true unless sms_delivery_system == DeliverySystems::SmsImiConnect.name
+
+      delivery_options(:sms).values_at(:api_key, :sender).all?(&:present?)
+    end
+
+    def sms_sandbox?
+      return false unless sms_delivery_system == DeliverySystems::SmsImiConnect.name
+
+      DeliverySystems::SmsImiConnect.sandbox?(delivery_options(:sms)[:sandbox])
+    end
+
     # Dashboard authentication hook
     attr_accessor :authenticate_with
+
+    private
+
+    def sms_delivery_system
+      config.delivery_methods&.dig('sms', 'delivery_system')
+    end
   end
 
   class Error < StandardError; end

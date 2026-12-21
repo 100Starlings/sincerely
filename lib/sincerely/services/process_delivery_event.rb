@@ -17,7 +17,7 @@ module Sincerely
       }.freeze
       private_constant :EVENTS
 
-      delegate :event_type, :message_id, :recipient, :timestamp, :options, :delivery_system,
+      delegate :event_type, :notification_type, :message_id, :recipient, :timestamp, :options, :delivery_system,
                to: :event
 
       class << self
@@ -90,8 +90,13 @@ module Sincerely
 
       def notification
         @notifications.fetch(message_id) do
-          @notifications[message_id] = Sincerely.notification_model.find_by(message_id:)
+          @notifications[message_id] = Sincerely.notification_model.find_by(**notification_lookup)
         end
+      end
+
+      # Message ids are only unique within a provider, so the event's channel narrows the lookup.
+      def notification_lookup
+        { message_id:, notification_type: }.compact
       end
     end
   end
