@@ -113,9 +113,11 @@ Production v1 accepts up to 4,000 rendered characters. It sends a single recipie
 | Outcome | Persisted record and caller behavior |
 | --- | --- |
 | v1 HTTP 202 or v2 HTTP success with status queued, both with a nonblank messageId | Persist message_id, delivery_system = imi_connect and sent_at with the set_accepted! transition in one transaction. Clear previous errors. Only a receipt could establish delivered. |
-| HTTP 4xx except 408 and 429 | Increment delivery_attempts, save a safe error code, transition to rejected and raise a typed error. |
-| HTTP 429 | Count the failure, retain draft and raise a classified error. Let the host decide when to retry a confirmed refusal. |
+| HTTP 4xx except 408 and 429 | Save a safe error code, transition to rejected, instrument `delivery_failed.sincerely` and raise a typed error. |
+| HTTP 429 | Save a safe error code, retain draft and raise a classified error. Let the host decide when to retry a confirmed refusal. |
 | Timeout, HTTP 5xx, malformed response, missing ID or uncertain submission | Mark for reconciliation using a safe error code and raise. Block blind retries because the provider may already have queued the SMS. |
+
+Every `deliver` call increments delivery_attempts, including calls that are skipped or blocked before submission.
 
 A row lock protects a claim stored in error_message before submission. A second call skips accepted records. For `sms_submission_unconfirmed`, check the provider log before taking any action. Only clear the marker after confirming the provider never accepted the message. Creating a new record bypasses this protection. The host owns retries, access control and filtering sensitive Rails request parameters such as recipients and template_data.
 
