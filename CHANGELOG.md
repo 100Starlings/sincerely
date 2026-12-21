@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 - `rails g sincerely:mailjet_webhook_controller NAME` generates the Mailjet webhook controller and its route.
 - The generated `sincerely.yml` shows the Mailjet configuration, commented out.
 - `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one. The SMS errors follow it: `RateLimited` is transient; `Rejected`, configuration and validation errors are permanent, and so is `Unconfirmed`, as retrying it could send the SMS twice.
+- `Sincerely::DeliverySystems::Base`, the class the SES, Mailjet and SMS delivery systems build on. A custom adapter can subclass it, setting `DELIVERY_SYSTEM` and implementing `send_message`.
 - The notification page shows the notification's `error_message`, the reason it failed.
 
 ### Changed
