@@ -283,6 +283,12 @@ RSpec.describe 'SMS delivery', type: :request do
       expect(response.body).to include('SMS sandbox', 'verified numbers')
     end
 
+    it 'hides the sandbox warning without credentials' do
+      options.merge!('api_key' => nil, 'sender' => nil)
+      get '/sincerely/send'
+      expect(response.body).not_to include('SMS sandbox')
+    end
+
     it 'checks the length after rendering' do
       notification.update!(delivery_options: { template_data: { name: 'x' * 1022 } })
       expect { notification.deliver }.to raise_error(gateway::DeliveryError, /1024/)
