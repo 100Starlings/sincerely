@@ -59,8 +59,14 @@ document.addEventListener('click', function(e) {
   }
 });
 
+// Closing hides the focused item, so focus goes back to the toggle when it was inside.
 document.addEventListener('keydown', function(e) {
-  if (e.key === 'Escape') document.querySelectorAll('[data-dropdown].open').forEach(d => setDropdownOpen(d, false));
+  if (e.key !== 'Escape') return;
+  document.querySelectorAll('[data-dropdown].open').forEach(dropdown => {
+    const restoreFocus = dropdown.contains(document.activeElement);
+    setDropdownOpen(dropdown, false);
+    if (restoreFocus) dropdown.querySelector('[data-dropdown-toggle]')?.focus();
+  });
 });
 
 document.querySelectorAll('.time-dropdown-item').forEach(item => {
