@@ -111,7 +111,7 @@ window.SincerelyPicker = (function() {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         open();
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' || e.key === 'Tab') {
         close();
       }
     });
