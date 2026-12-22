@@ -3,10 +3,10 @@
     <div class="card-header-group">
       <h2 class="card-title">Send Notification</h2>
       <% if Sincerely.sms_enabled? %>
-        <div class="channel-tabs" role="tablist" aria-label="Channel">
+        <div class="channel-tabs" role="group" aria-label="Channel">
           <% available_channels.each_with_index do |channel, index| %>
-            <button type="button" class="channel-tab<%= ' active' if index.zero? %>" role="tab"
-                    aria-selected="<%= index.zero? %>" data-channel="<%= channel %>">
+            <button type="button" class="channel-tab<%= ' active' if index.zero? %>"
+                    aria-pressed="<%= index.zero? %>" data-channel="<%= channel %>">
               <%= channel_icon(channel) %>
               <%= channel_label(channel) %>
             </button>

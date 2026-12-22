@@ -55,7 +55,7 @@
     channelTabs.forEach(tab => {
       const active = tab.dataset.channel === channel;
       tab.classList.toggle('active', active);
-      tab.setAttribute('aria-selected', active);
+      tab.setAttribute('aria-pressed', active);
     });
     document.querySelectorAll('[data-channel-only]').forEach(element => {
       element.hidden = element.dataset.channelOnly !== channel;
@@ -199,11 +199,12 @@
     recipientInput.focus();
   });
 
-  // Template selection
+  // Channel tabs
   channelTabs.forEach(tab => {
     tab.addEventListener('click', () => setChannel(tab.dataset.channel));
   });
 
+  // Template selection
   templateSelect.addEventListener('change', async () => {
     variablesGrid.replaceChildren();
     loadingVariables = Boolean(templateSelect.value);

@@ -199,7 +199,7 @@ RSpec.describe 'SMS delivery', type: :request do
   it 'offers an SMS tab on the send page with the SMS templates' do
     template
     get '/sincerely/send'
-    expect(response.body).to include('role="tab"', 'data-channel="sms"', 'Greeting')
+    expect(response.body).to include('aria-pressed="false" data-channel="sms"', 'Greeting')
   end
 
   it 'leaves the sandbox warning out of production' do
