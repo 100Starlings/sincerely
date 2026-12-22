@@ -19,6 +19,17 @@
   border-bottom: 1px solid var(--border-color);
 }
 
+/* A panel that opens below its trigger: dropdown menus and the template picker */
+.floating-menu {
+  position: absolute;
+  top: 100%;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  z-index: 100;
+}
+
 .card-title {
   font-family: 'Jersey 10', cursive;
   font-weight: 400;

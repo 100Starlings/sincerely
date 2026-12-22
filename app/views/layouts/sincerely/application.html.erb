@@ -34,7 +34,7 @@
               <%= inline_svg 'sincerely/clock' %>
               <span id="timeLabel"><%= time_labels[params[:period]] || '24h' %></span>
             </button>
-            <div class="time-dropdown-menu">
+            <div class="time-dropdown-menu floating-menu">
               <button class="time-dropdown-item" data-period="1h">1 hour</button>
               <button class="time-dropdown-item" data-period="24h">24 hours</button>
               <button class="time-dropdown-item" data-period="7d">7 days</button>
