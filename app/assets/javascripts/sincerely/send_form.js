@@ -71,6 +71,11 @@
     updateSendButton();
   }
 
+  // A send and its result belong to one channel, so the switch is locked until Send More.
+  function lockChannel(locked) {
+    channelTabs.forEach(tab => { tab.disabled = locked; });
+  }
+
   function clearVariables() {
     loadingVariables = false;
     variablesGrid.replaceChildren();
@@ -268,7 +273,11 @@
       }
     });
 
+    // The result describes the channel the send started on.
+    const sentSms = sms;
+
     // Show loading
+    lockChannel(true);
     sendOverlay.classList.add('active');
     sendButton.querySelector('.btn-text').style.display = 'none';
     sendButton.querySelector('.btn-loader').style.display = 'inline-flex';
@@ -292,7 +301,7 @@
       const result = await response.json();
 
       if (!response.ok || !result.success) throw new Error('Submission failed');
-      const summary = sms ? 'SMS accepted' : 'emails sent';
+      const summary = sentSms ? 'SMS accepted' : 'emails sent';
 
       // Hide loading, show result
       sendOverlay.classList.remove('active');
@@ -308,7 +317,7 @@
         resultMessage.innerHTML = `<strong>${result.sent}</strong> ${summary} successfully!`;
       }
 
-      if (sms && result.failed > 0) {
+      if (sentSms && result.failed > 0) {
         resultMessage.append('. Check notification history before retrying.');
       }
       renderErrors(result.errors, result.failed);
@@ -319,6 +328,7 @@
       sendButton.querySelector('.btn-text').style.display = 'inline';
       sendButton.querySelector('.btn-loader').style.display = 'none';
       sendButton.disabled = false;
+      lockChannel(false);
       alert('Submission failed. Check notification history before retrying.');
     }
   });
@@ -336,6 +346,7 @@
     sendForm.style.display = 'block';
     sendButton.querySelector('.btn-text').style.display = 'inline';
     sendButton.querySelector('.btn-loader').style.display = 'none';
+    lockChannel(false);
     updateSendButton();
     recipientInput.focus();
   });
