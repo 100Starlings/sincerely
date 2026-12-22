@@ -3,7 +3,7 @@
   <p class="page-subtitle">Manage notification templates</p>
 </div>
 
-<div class="card">
+<div class="card card--overflow-visible">
   <div class="card-header">
     <div class="card-header-group">
       <h2 class="card-title">All Templates</h2>
@@ -22,12 +22,35 @@
       <% end %>
     </div>
     <% if Sincerely.sms_enabled? %>
-      <a href="<%= new_template_path(channel: 'sms') %>" class="btn btn-primary">New SMS Template</a>
+      <div class="new-template-dropdown" data-dropdown>
+        <button type="button" class="btn btn-primary" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
+          <%= inline_svg 'sincerely/plus' %>
+          New Template
+          <%= inline_svg 'sincerely/chevron_down' %>
+        </button>
+        <div class="new-template-menu floating-menu">
+          <a href="<%= new_template_path %>" class="new-template-item">
+            <%= channel_icon('email') %>
+            <span>
+              <span class="new-template-item-title">Email Template</span>
+              <span class="new-template-item-description">Create rich text or HTML emails</span>
+            </span>
+          </a>
+          <a href="<%= new_template_path(channel: 'sms') %>" class="new-template-item">
+            <%= channel_icon('sms') %>
+            <span>
+              <span class="new-template-item-title">SMS Template</span>
+              <span class="new-template-item-description">Create short text messages</span>
+            </span>
+          </a>
+        </div>
+      </div>
+    <% else %>
+      <a href="<%= new_template_path %>" class="btn btn-primary">
+        <%= inline_svg 'sincerely/plus' %>
+        New Template
+      </a>
     <% end %>
-    <a href="<%= new_template_path %>" class="btn btn-primary">
-      <%= inline_svg 'sincerely/plus' %>
-      New Template
-    </a>
   </div>
   <div class="table-wrapper">
     <table>
