@@ -46,7 +46,18 @@ window.SincerelyPicker = (function() {
     select.hidden = true;
 
     const labels = select.id ? Array.from(document.querySelectorAll(`label[for="${select.id}"]`)) : [];
-    labels.forEach(l => { l.htmlFor = triggerId; });
+    // A label would replace the trigger's text as its accessible name, hiding the selected value:
+    // name it after the field labels and the value. The labels still point at it, so a click opens it.
+    label.id = `${triggerId}Value`;
+    labels.forEach((l, index) => {
+      l.htmlFor = triggerId;
+      if (!l.id) l.id = `${triggerId}Label${index}`;
+    });
+    if (labels.length) {
+      const fieldLabelIds = labels.map(l => l.id).join(' ');
+      trigger.setAttribute('aria-labelledby', `${fieldLabelIds} ${label.id}`);
+      menu.setAttribute('aria-labelledby', fieldLabelIds);
+    }
 
     function items() {
       return Array.from(menu.querySelectorAll('.picker-option'));
