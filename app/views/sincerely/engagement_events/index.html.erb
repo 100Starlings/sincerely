@@ -3,7 +3,7 @@
   <p class="page-subtitle">Email opens, clicks, and other engagement metrics</p>
 </div>
 
-<div class="card">
+<div class="card card--overflow-visible">
   <div class="card-header">
     <h2 class="card-title">Filters</h2>
   </div>
@@ -11,14 +11,14 @@
     <div class="filters-grid">
       <div class="filter-group">
         <label for="event_type">Status</label>
-        <select name="event_type" id="event_type">
+        <select name="event_type" id="event_type" data-picker>
           <option value="">All statuses</option>
           <%= render partial: 'sincerely/shared/status_option', collection: @event_types, as: :status_value, locals: { param_name: :event_type } %>
         </select>
       </div>
       <div class="filter-group">
         <label for="template_id">Template</label>
-        <select name="template_id" id="template_id">
+        <select name="template_id" id="template_id" data-picker>
           <option value="">All templates</option>
           <%= render partial: 'sincerely/shared/template_option', collection: @templates, as: :template %>
         </select>

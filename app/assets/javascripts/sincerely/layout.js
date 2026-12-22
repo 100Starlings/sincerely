@@ -15,17 +15,12 @@ function toggleTheme() {
   localStorage.setItem('sincerely-theme', newTheme);
 }
 
-function toggleTimeDropdown() {
-  const dropdown = document.getElementById('timeDropdown');
-  if (dropdown) dropdown.classList.toggle('open');
-}
-
 function setTimePeriod(period) {
   localStorage.setItem('sincerely-period', period);
   const label = document.getElementById('timeLabel');
   if (label) label.textContent = TIME_LABELS[period];
   const dropdown = document.getElementById('timeDropdown');
-  if (dropdown) dropdown.classList.remove('open');
+  if (dropdown) setDropdownOpen(dropdown, false);
   updateActiveItem(period);
 
   const url = new URL(window.location);
@@ -43,17 +38,35 @@ function getSavedPeriod() {
   return localStorage.getItem('sincerely-period') || '24h';
 }
 
+// A [data-dropdown] opens when its [data-dropdown-toggle] is clicked, and closes on a click outside or Escape.
+function setDropdownOpen(dropdown, open) {
+  dropdown.classList.toggle('open', open);
+  dropdown.querySelector('[data-dropdown-toggle]')?.setAttribute('aria-expanded', open);
+}
+
 document.addEventListener('click', function(e) {
-  const dropdown = document.getElementById('timeDropdown');
-  if (dropdown && !dropdown.contains(e.target)) {
-    dropdown.classList.remove('open');
-  }
+  const toggle = e.target.closest('[data-dropdown-toggle]');
+  document.querySelectorAll('[data-dropdown].open').forEach(dropdown => {
+    if (!dropdown.contains(e.target)) setDropdownOpen(dropdown, false);
+  });
+  const dropdown = toggle?.closest('[data-dropdown]');
+  if (dropdown) setDropdownOpen(dropdown, !dropdown.classList.contains('open'));
 
   const navLinks = document.getElementById('navLinks');
   const navToggle = document.querySelector('.nav-toggle');
   if (navLinks && !navLinks.contains(e.target) && !navToggle.contains(e.target)) {
     navLinks.classList.remove('open');
   }
+});
+
+// Closing hides the focused item, so focus goes back to the toggle when it was inside.
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Escape') return;
+  document.querySelectorAll('[data-dropdown].open').forEach(dropdown => {
+    const restoreFocus = dropdown.contains(document.activeElement);
+    setDropdownOpen(dropdown, false);
+    if (restoreFocus) dropdown.querySelector('[data-dropdown-toggle]')?.focus();
+  });
 });
 
 document.querySelectorAll('.time-dropdown-item').forEach(item => {

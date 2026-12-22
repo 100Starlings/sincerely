@@ -8,7 +8,9 @@ module Sincerely
     before_action :set_template, only: %i[show edit update preview]
 
     def index
-      @pagination = paginate(all_templates)
+      @channel = params[:channel].presence_in(Templates::NotificationTemplate.enabled_channels)
+      @channel_counts = Templates::NotificationTemplate.channel_counts if Sincerely.sms_enabled?
+      @pagination = paginate(filtered_templates)
       @templates = @pagination[:records]
     end
 
@@ -54,28 +56,32 @@ module Sincerely
     private
 
     def check_channel
-      return if params[:channel].blank? || params[:channel] == 'email'
-      return if params[:channel] == 'sms' && Sincerely.sms_enabled?
+      return if params[:channel].blank? || Templates::NotificationTemplate.enabled_channels.include?(params[:channel])
 
       head :bad_request
     end
 
     def template_class
-      params[:channel] == 'sms' ? Templates::SmsLiquidTemplate : Templates::EmailLiquidTemplate
+      channel = params[:channel].presence || Templates::NotificationTemplate.channel
+      Templates::NotificationTemplate.class_for_channel(channel)
     end
 
     def set_template
-      @template = Sincerely::Templates::NotificationTemplate.find(params[:id])
+      @template = Templates::NotificationTemplate.find(params[:id])
     end
 
     def template_params
-      return params.require(:template).permit(:name, :text_content) if @template.is_a?(Templates::SmsLiquidTemplate)
+      return params.require(:template).permit(:name, :text_content) if @template.sms?
 
       params.require(:template).permit(:name, :subject, :sender, :html_content, :text_content)
     end
 
     def all_templates
-      Sincerely::Templates::NotificationTemplate.order(created_at: :desc)
+      Templates::NotificationTemplate.order(created_at: :desc)
+    end
+
+    def filtered_templates
+      @channel ? all_templates.for_channel(@channel) : all_templates
     end
 
     def template_notification_count

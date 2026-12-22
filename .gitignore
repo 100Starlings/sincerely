@@ -7,3 +7,4 @@ spec/test.log
 
 # Built gems
 *.gem
+.DS_Store

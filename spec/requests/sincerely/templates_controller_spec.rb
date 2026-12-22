@@ -61,6 +61,55 @@ RSpec.describe 'Sincerely::TemplatesController', type: :request do
         expect(response).to have_http_status(:ok)
       end
     end
+
+    context 'when filtering by channel' do
+      before do
+        allow(Sincerely).to receive(:sms_enabled?).and_return(true)
+        Sincerely::Templates::EmailLiquidTemplate.create!(name: 'Welcome Email', subject: 'Hi', sender: 'a@b.com')
+        Sincerely::Templates::SmsLiquidTemplate.create!(name: 'Code SMS', text_content: 'Your code')
+      end
+
+      it 'lists only the templates of the chosen channel' do
+        get '/sincerely/templates', params: { channel: 'sms' }
+
+        expect(response.body).to include('Code SMS')
+        expect(response.body).not_to include('Welcome Email')
+      end
+
+      it 'counts the templates of each channel in the tabs' do
+        get '/sincerely/templates'
+
+        expect(response.body).to include('All (2)', 'Email (1)', 'SMS (1)')
+      end
+
+      it 'lists every template for an unknown channel' do
+        get '/sincerely/templates', params: { channel: 'push' }
+
+        expect(response.body).to include('Code SMS', 'Welcome Email')
+      end
+
+      it 'counts and lists a template saved without a type as email' do
+        Sincerely::Templates::NotificationTemplate.create!(name: 'Legacy')
+        get '/sincerely/templates', params: { channel: 'email' }
+
+        expect(response.body).to include('All (3)', 'Email (2)', 'SMS (1)', 'Legacy')
+      end
+
+      it 'links the empty SMS tab to a new SMS template' do
+        Sincerely::Templates::SmsLiquidTemplate.delete_all
+        get '/sincerely/templates', params: { channel: 'sms' }
+
+        expect(response.body).to include('href="/sincerely/templates/new?channel=sms">Create one')
+      end
+
+      it 'ignores the SMS filter while SMS is disabled' do
+        allow(Sincerely).to receive(:sms_enabled?).and_return(false)
+        get '/sincerely/templates', params: { channel: 'sms' }
+
+        expect(response.body).to include('Code SMS', 'Welcome Email')
+        expect(response.body).not_to include('channel-tabs')
+      end
+    end
   end
 
   describe 'GET /sincerely/templates/new' do

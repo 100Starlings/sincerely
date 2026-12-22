@@ -184,7 +184,7 @@ RSpec.describe 'SMS delivery', type: :request do
 
   it 'shows the template without email-only fields' do
     get "/sincerely/templates/#{template.id}"
-    expect(response.body).to include('<span class="detail-value">SMS</span>',
+    expect(response.body).to include('badge-channel', '<span class="detail-value">—</span>',
                                      '<span class="detail-value">Configured sender</span>')
     expect(response.body).not_to include('HTML Content')
   end
@@ -193,7 +193,18 @@ RSpec.describe 'SMS delivery', type: :request do
     template
     options.clear
     get '/sincerely/send'
-    expect(response.body).not_to include('Greeting')
+    expect(response.body).not_to include('Greeting', 'data-channel="sms"')
+  end
+
+  it 'offers an SMS tab on the send page with the SMS templates' do
+    template
+    get '/sincerely/send'
+    expect(response.body).to include('aria-pressed="false" data-channel="sms"', 'Greeting')
+  end
+
+  it 'leaves the sandbox warning out of production' do
+    get '/sincerely/send'
+    expect(response.body).not_to include('SMS sandbox')
   end
 
   it 'blocks SMS when disabled' do

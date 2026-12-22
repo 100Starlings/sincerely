@@ -2,6 +2,23 @@
 
 module Sincerely
   module ApplicationHelper
+    CHANNELS = {
+      'email' => { label: 'Email', icon: 'sincerely/mail' },
+      'sms' => { label: 'SMS', icon: 'sincerely/message' }
+    }.freeze
+
+    def available_channels
+      Templates::NotificationTemplate.enabled_channels
+    end
+
+    def channel_label(channel)
+      CHANNELS.fetch(channel)[:label]
+    end
+
+    def channel_icon(channel)
+      inline_svg(CHANNELS.fetch(channel)[:icon])
+    end
+
     def state_badge_class(state)
       case state.to_s
       when 'draft' then 'badge-draft'

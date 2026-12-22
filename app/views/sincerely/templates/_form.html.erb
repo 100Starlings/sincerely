@@ -1,7 +1,7 @@
 <%= stylesheet_link_tag 'sincerely/template_form' %>
 
 
-<% sms = template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
+<% sms = template.sms? %>
 <%= form_with model: template, scope: :template, url: form_url, local: true, class: 'template-form' do |f| %>
   <% if sms %>
     <%= hidden_field_tag :channel, 'sms' %>

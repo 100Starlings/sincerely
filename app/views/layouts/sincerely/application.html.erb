@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <%= javascript_include_tag 'sincerely/theme_init' %>
+  <%= javascript_include_tag 'sincerely/picker', defer: true %>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sincerely Dashboard</title>
@@ -29,12 +30,12 @@
       <div class="nav-utils">
         <% if !%w[templates send].include?(controller_name) %>
           <% time_labels = { '1h' => '1h', '24h' => '24h', '7d' => '7d', '30d' => '30d', '3m' => '3m', 'all' => 'All' } %>
-          <div class="time-dropdown" id="timeDropdown">
-            <button class="time-dropdown-btn" onclick="toggleTimeDropdown()" title="Time filter">
+          <div class="time-dropdown" id="timeDropdown" data-dropdown>
+            <button class="time-dropdown-btn" data-dropdown-toggle title="Time filter" aria-expanded="false">
               <%= inline_svg 'sincerely/clock' %>
               <span id="timeLabel"><%= time_labels[params[:period]] || '24h' %></span>
             </button>
-            <div class="time-dropdown-menu">
+            <div class="time-dropdown-menu floating-menu">
               <button class="time-dropdown-item" data-period="1h">1 hour</button>
               <button class="time-dropdown-item" data-period="24h">24 hours</button>
               <button class="time-dropdown-item" data-period="7d">7 days</button>
@@ -83,6 +84,7 @@
     </footer>
   <% end %>
 
+  <template id="pickerChevron"><%= inline_svg 'sincerely/chevron_down' %></template>
   <%= javascript_include_tag 'sincerely/layout' %>
   <%= javascript_include_tag 'sincerely/clickable_rows' %>
 </body>

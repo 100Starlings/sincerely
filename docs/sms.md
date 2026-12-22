@@ -14,7 +14,7 @@ The host saves a Notification with a template reference and variables. The adapt
 | Compose content | [SmsLiquidTemplate](../lib/sincerely/templates/sms_liquid_template.rb) renders its text with [Liquid](../lib/sincerely/renderers/liquid.rb), which interpolates delivery_options.template_data |
 | Submit and record | [SmsImiConnect](../lib/sincerely/delivery_systems/sms_imi_connect.rb) validates and submits the message, then saves the provider, message ID, time and state |
 
-The Rails engine provides a second entry point. With SMS configured, choose **Templates → New SMS Template**, enter a name and text, and preview the saved message. In **Send**, select the SMS template first, then add international phone numbers with a leading + and no internal spaces. [SendController](../app/controllers/sincerely/send_controller.rb) derives the channel from the saved template and delivers synchronously to up to 50 distinct recipients.
+The Rails engine provides a second entry point. With SMS configured, choose **Templates → New Template → SMS Template**, enter a name and text, and preview the saved message. In **Send**, choose the **SMS** tab and an SMS template, then add international phone numbers with a leading + and no internal spaces. [SendController](../app/controllers/sincerely/send_controller.rb) still derives the channel from the saved template and delivers synchronously to up to 50 distinct recipients.
 
 ## Configuration and usage
 

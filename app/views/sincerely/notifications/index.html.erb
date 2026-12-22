@@ -3,22 +3,22 @@
   <p class="page-subtitle">All notifications sent through the system</p>
 </div>
 
-<div class="card">
+<div class="card card--overflow-visible">
   <div class="card-header">
-    <h2 class="card-title">Filter Notifications</h2>
+    <h2 class="card-title">Filters</h2>
   </div>
   <form method="get" action="<%= notifications_path %>" class="filters-form">
     <div class="filters-grid">
       <div class="filter-group">
         <label for="status">Status</label>
-        <select name="status" id="status">
+        <select name="status" id="status" data-picker>
           <option value="">All statuses</option>
           <%= render partial: 'sincerely/shared/status_option', collection: @states, as: :status_value, locals: { param_name: :status } %>
         </select>
       </div>
       <div class="filter-group">
         <label for="template_id">Template</label>
-        <select name="template_id" id="template_id">
+        <select name="template_id" id="template_id" data-picker>
           <option value="">All templates</option>
           <%= render partial: 'sincerely/shared/template_option', collection: @templates, as: :template %>
         </select>

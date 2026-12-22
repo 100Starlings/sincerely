@@ -1,42 +1,74 @@
-<div class="card">
+<div class="card card--overflow-visible">
   <div class="card-header">
-    <h2 class="card-title">Send Notification</h2>
-    <span class="recipients-limit">Max 50 recipients</span>
+    <div class="card-header-group">
+      <h2 class="card-title">Send Notification</h2>
+      <% if Sincerely.sms_enabled? %>
+        <div class="channel-tabs" role="group" aria-label="Channel">
+          <% available_channels.each_with_index do |channel, index| %>
+            <button type="button" class="channel-tab<%= ' active' if index.zero? %>"
+                    aria-pressed="<%= index.zero? %>" data-channel="<%= channel %>">
+              <%= channel_icon(channel) %>
+              <%= channel_label(channel) %>
+            </button>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <span class="recipients-limit">Max <%= @max_recipients %> recipients</span>
   </div>
 
-  <% if Sincerely.sms_enabled? && Sincerely.sms_sandbox? %>
-    <p class="form-hint" role="status">
-      <strong>SMS sandbox</strong> · Webex sends real messages to verified numbers only.
-      Email delivery is unchanged.
-    </p>
-  <% end %>
+  <div class="send-form" data-max-recipients="<%= @max_recipients %>" data-channel-copy="<%= send_copy.to_json %>">
+    <div class="channel-notice" data-channel-only="email">
+      <%= inline_svg 'sincerely/info' %>
+      <p><strong>Email</strong> · Up to <%= @max_recipients %> addresses per send.</p>
+    </div>
+    <% if Sincerely.sms_enabled? %>
+      <% if Sincerely.sms_sandbox? %>
+        <div class="channel-notice channel-notice--warning" data-channel-only="sms" role="status" hidden>
+          <%= inline_svg 'sincerely/alert_triangle' %>
+          <p>
+            <strong>SMS sandbox</strong> · Webex sends real messages to verified numbers only.
+            <span class="channel-notice-detail">Up to <%= @max_recipients %> numbers per send, with country code.</span>
+          </p>
+        </div>
+      <% else %>
+        <div class="channel-notice" data-channel-only="sms" hidden>
+          <%= inline_svg 'sincerely/info' %>
+          <p><strong>SMS</strong> · Up to <%= @max_recipients %> numbers per send, with country code.</p>
+        </div>
+      <% end %>
+    <% end %>
 
-  <div class="send-form">
     <div class="form-group">
-      <label class="form-label">Template</label>
-      <select class="form-control" id="templateSelect">
-        <option value="">Select a template...</option>
+      <label class="form-label" for="templateSelect">Template</label>
+      <span class="picker-icons" id="templatePickerIcons">
+        <% available_channels.each_with_index do |channel, index| %>
+          <span class="picker-icon" data-channel-only="<%= channel %>" <%= 'hidden' unless index.zero? %>><%= channel_icon(channel) %></span>
+        <% end %>
+      </span>
+      <select id="templateSelect" data-picker-class="form-control">
         <% @templates.each do |template| %>
-          <% sms = template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
-          <option data-channel="<%= sms ? 'sms' : 'email' %>" value="<%= template.id %>"><%= 'SMS · ' if sms %><%= template.name %></option>
+          <option data-channel="<%= template.channel %>" value="<%= template.id %>"><%= template.name %></option>
         <% end %>
       </select>
     </div>
 
     <div class="form-group">
-      <label class="form-label">Recipients</label>
+      <label class="form-label" for="recipientInput">Recipients</label>
       <div class="tags-input-container" id="tagsContainer">
         <div class="tags-list" id="tagsList"></div>
         <input
           type="text"
           class="tags-input"
           id="recipientInput"
-          placeholder="Enter email addresses..."
+          placeholder="<%= send_copy.dig('email', :placeholder) %>"
           autocomplete="off"
         >
       </div>
-      <span class="form-hint">Type and press Enter, or paste multiple recipients separated by comma or space</span>
-      <div class="recipients-count" id="recipientsCount">0 / 50 recipients</div>
+      <div class="recipients-footer">
+        <span class="form-hint" id="recipientsHint"><%= send_copy.dig('email', :hint) %></span>
+        <div class="recipients-count" id="recipientsCount">0 / <%= @max_recipients %> recipients</div>
+      </div>
     </div>
 
     <div class="template-variables" id="templateVariables" style="display: none;">
@@ -48,7 +80,7 @@
 
     <div class="form-actions">
       <button type="button" class="btn btn-primary" id="sendButton" disabled>
-        <span class="btn-text">Send Notifications</span>
+        <span class="btn-text"><%= send_copy.dig('email', :button) %></span>
         <span class="btn-loader" style="display: none;">
           <%= inline_svg 'sincerely/spinner' %>
           Sending...
@@ -83,5 +115,5 @@
 <span id="templateVariablesUrl" data-url="<%= send_template_variables_path(':id') %>" hidden></span>
 <span id="sendCreateUrl" data-url="<%= send_create_path %>" hidden></span>
 
-<%= javascript_include_tag 'sincerely/send_form' %>
+<%= javascript_include_tag 'sincerely/send_form', defer: true %>
 

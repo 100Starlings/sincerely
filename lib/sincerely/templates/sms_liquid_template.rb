@@ -7,6 +7,10 @@ module Sincerely
     class SmsLiquidTemplate < NotificationTemplate
       validates :text_content, presence: true
 
+      def self.channel
+        'sms'
+      end
+
       def renderer
         Sincerely::Renderers::Liquid
       end
