@@ -8,7 +8,9 @@ module Sincerely
     before_action :set_template, only: %i[show edit update preview]
 
     def index
-      @pagination = paginate(all_templates)
+      @channel = params[:channel].presence_in(Templates::NotificationTemplate.enabled_channels)
+      @channel_counts = Templates::NotificationTemplate.channel_counts if Sincerely.sms_enabled?
+      @pagination = paginate(filtered_templates)
       @templates = @pagination[:records]
     end
 
@@ -76,6 +78,10 @@ module Sincerely
 
     def all_templates
       Templates::NotificationTemplate.order(created_at: :desc)
+    end
+
+    def filtered_templates
+      @channel ? all_templates.for_channel(@channel) : all_templates
     end
 
     def template_notification_count

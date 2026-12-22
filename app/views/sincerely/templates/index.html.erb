@@ -5,7 +5,22 @@
 
 <div class="card">
   <div class="card-header">
-    <h2 class="card-title">All Templates</h2>
+    <div class="card-header-group">
+      <h2 class="card-title">All Templates</h2>
+      <% if Sincerely.sms_enabled? %>
+        <nav class="channel-tabs" aria-label="Filter by channel">
+          <a href="<%= templates_path %>" class="channel-tab<%= ' active' unless @channel %>">
+            All (<%= @channel_counts['all'] %>)
+          </a>
+          <% available_channels.each do |channel| %>
+            <a href="<%= templates_path(channel:) %>" class="channel-tab<%= ' active' if @channel == channel %>">
+              <%= channel_icon(channel) %>
+              <%= channel_label(channel) %> (<%= @channel_counts[channel] %>)
+            </a>
+          <% end %>
+        </nav>
+      <% end %>
+    </div>
     <% if Sincerely.sms_enabled? %>
       <a href="<%= new_template_path(channel: 'sms') %>" class="btn btn-primary">New SMS Template</a>
     <% end %>
@@ -49,7 +64,7 @@
         <% end %>
         <% if @templates.empty? %>
           <tr>
-            <td colspan="6" class="empty-state">No templates found. <a href="<%= new_template_path %>">Create one</a></td>
+            <td colspan="6" class="empty-state">No templates found. <a href="<%= new_template_path(channel: @channel) %>">Create one</a></td>
           </tr>
         <% end %>
       </tbody>
