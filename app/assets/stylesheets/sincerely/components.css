@@ -415,9 +415,12 @@ tr.clickable-row td a {
 }
 
 .filter-group input,
-.filter-group select {
+.filter-group select,
+.filter-group .picker-trigger {
   width: 100%;
+  height: 2.375rem;
   padding: 0.5rem 0.75rem;
+  line-height: 1.25rem;
   border: 1px solid var(--border-color);
   border-radius: 0.375rem;
   font-size: 0.875rem;
@@ -427,7 +430,8 @@ tr.clickable-row td a {
 }
 
 .filter-group input:focus,
-.filter-group select:focus {
+.filter-group select:focus,
+.filter-group .picker-trigger:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
@@ -774,4 +778,90 @@ code {
   display: block;
   font-size: 0.8125rem;
   color: var(--text-secondary);
+}
+
+/* Picker: a styled dropdown drawn over a hidden native select (picker.js) */
+.picker {
+  position: relative;
+}
+
+.picker-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picker-icons,
+.picker-icon,
+.picker-chevron {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+}
+
+.picker-icon svg,
+.picker-chevron svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.picker-chevron {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+
+.picker-trigger[aria-expanded="true"] .picker-chevron {
+  transform: rotate(180deg);
+}
+
+.picker-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-label.placeholder {
+  color: var(--gray-500);
+}
+
+.picker-menu {
+  left: 0;
+  right: 0;
+  margin-top: 0.375rem;
+  padding: 0.375rem;
+  max-height: 16rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.picker-option {
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  outline: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-option:hover,
+.picker-option:focus {
+  background: var(--gray-100);
+}
+
+.picker-option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.picker-empty {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--gray-500);
 }

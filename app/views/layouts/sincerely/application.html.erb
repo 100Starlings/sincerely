@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <%= javascript_include_tag 'sincerely/theme_init' %>
+  <%= javascript_include_tag 'sincerely/picker', defer: true %>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sincerely Dashboard</title>
@@ -83,6 +84,7 @@
     </footer>
   <% end %>
 
+  <template id="pickerChevron"><%= inline_svg 'sincerely/chevron_down' %></template>
   <%= javascript_include_tag 'sincerely/layout' %>
   <%= javascript_include_tag 'sincerely/clickable_rows' %>
 </body>
