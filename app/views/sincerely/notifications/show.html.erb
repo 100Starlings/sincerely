@@ -21,9 +21,7 @@
         <%= render 'sincerely/shared/detail_row', label: 'Error', value: @notification.error_message %>
       <% end %>
       <%= render 'sincerely/shared/detail_row', label: 'Recipient', value: @notification.recipient %>
-      <%= render 'sincerely/shared/detail_row', label: 'Type' do %>
-        <span class="badge"><%= @notification.notification_type %></span>
-      <% end %>
+      <%= render 'sincerely/shared/detail_row', label: 'Type', value: @notification.notification_type %>
       <%= render 'sincerely/shared/detail_row', label: 'Template' do %>
         <% if @notification.template %>
           <a href="<%= template_path(@notification.template) %>"><%= @notification.template.name %></a>

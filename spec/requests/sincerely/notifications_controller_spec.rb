@@ -185,6 +185,12 @@ RSpec.describe 'Sincerely::NotificationsController', type: :request do
       expect(response.body).to include(notification.created_at.strftime('%b %d, %Y %H:%M:%S'))
     end
 
+    it 'shows the type as plain text' do
+      get "/sincerely/notifications/#{notification.id}"
+
+      expect(response.body).to include('<span class="detail-value">email</span>')
+    end
+
     it 'does not display an error without an error message' do
       get "/sincerely/notifications/#{notification.id}"
 
