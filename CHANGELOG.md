@@ -38,6 +38,7 @@ All notable changes to this project will be documented in this file.
 - An SES bounce event without `bouncedRecipients` no longer raises: its bounce type and subtype become the reason.
 - The notification page shows the **Type** in the same font as the other details.
 - The **Status** filter on **Notifications** keeps the chosen status selected after filtering.
+- A template saved without a type renders with Liquid, like an email template, instead of raising when it is sent or previewed.
 
 ## [2.0.0] - 2026-12-18
 
