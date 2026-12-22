@@ -184,7 +184,7 @@ RSpec.describe 'SMS delivery', type: :request do
 
   it 'shows the template without email-only fields' do
     get "/sincerely/templates/#{template.id}"
-    expect(response.body).to include('<span class="detail-value">SMS</span>',
+    expect(response.body).to include('badge-channel', '<span class="detail-value">—</span>',
                                      '<span class="detail-value">Configured sender</span>')
     expect(response.body).not_to include('HTML Content')
   end

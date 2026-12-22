@@ -18,7 +18,10 @@
       </div>
     </div>
     <div class="details-grid">
-      <%= render 'sincerely/shared/detail_row', label: 'Subject', value: @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : @template.subject %>
+      <%= render 'sincerely/shared/detail_row', label: 'Type' do %>
+        <%= render 'sincerely/shared/channel_badge', channel: @template.channel %>
+      <% end %>
+      <%= render 'sincerely/shared/detail_row', label: 'Subject', value: @template.sms? ? '—' : @template.subject %>
       <%= render 'sincerely/shared/detail_row', label: 'Sender', value: @template.sender.presence || 'Configured sender' %>
       <%= render 'sincerely/shared/detail_row', label: 'Created', value: @template.created_at.strftime('%b %d, %Y %H:%M') %>
       <%= render 'sincerely/shared/detail_row', label: 'Updated', value: @template.updated_at.strftime('%b %d, %Y %H:%M') %>
@@ -38,7 +41,7 @@
   </div>
 </div>
 
-<% unless @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
+<% unless @template.sms? %>
 <div class="card">
   <div class="card-header">
     <h2 class="card-title">HTML Content</h2>
