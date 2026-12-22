@@ -240,8 +240,13 @@
       }
     } catch (err) {
       if (templateSelect.value !== templateId) return;
-      alert('Failed to load template variables. Select a template again.');
+      // Back to the placeholder, so picking the same template again is a change and retries.
+      templateSelect.value = '';
+      templatePicker.sync();
+      loadingVariables = false;
+      updateSendButton();
       templateVariables.style.display = 'none';
+      alert('Failed to load template variables. Select a template again.');
     }
   });
 
