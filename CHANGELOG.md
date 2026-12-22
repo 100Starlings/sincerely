@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file.
 - `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one. The SMS errors follow it: `RateLimited` is transient; `Rejected`, configuration and validation errors are permanent, and so is `Unconfirmed`, as retrying it could send the SMS twice.
 - `Sincerely::DeliverySystems::Base`, the class the SES, Mailjet and SMS delivery systems build on. A custom adapter can subclass it, setting `DELIVERY_SYSTEM` and implementing `send_message`.
 - The **Templates** page has **All**, **Email** and **SMS** tabs with their counts, filtering with `?channel=`, and a **Type** column. A single **New Template** menu offers an email or an SMS template.
+- The **Send** page has **Email** and **SMS** tabs. The tab chooses the channel: it filters the templates and adapts the recipients field, the notice and the button. The sandbox warning shows only on the **SMS** tab.
 - `NotificationTemplate.channel` and `#channel` return `'email'` or `'sms'`.
 - The notification page shows the notification's `error_message`, the reason it failed.
 - The send page lists the failed recipients with the reason, when the delivery system raises a `Sincerely::DeliveryError`. Any other error still shows as `Delivery failed`. SMS numbers are masked.

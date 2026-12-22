@@ -26,6 +26,8 @@
   --danger-border: #fecaca;
   --info-bg: #dbeafe;
   --info-text: #1d4ed8;
+  --info-icon: #1d4ed8;
+  --warning-icon: #b45309;
   --purple-bg: #ddd6fe;
   --purple-text: #7c3aed;
 }
@@ -47,6 +49,8 @@
   --text-primary: #f9fafb;
   --text-secondary: #9ca3af;
   --border-color: #374151;
+  --info-icon: #93c5fd;
+  --warning-icon: #fcd34d;
 }
 
 * {

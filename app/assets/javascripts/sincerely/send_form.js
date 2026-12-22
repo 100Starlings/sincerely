@@ -1,5 +1,6 @@
 (function() {
-  const MAX_RECIPIENTS = 50;
+  const sendForm = document.querySelector('.send-form');
+  const MAX_RECIPIENTS = Number(sendForm.dataset.maxRecipients);
   let recipients = [];
 
   const tagsContainer = document.getElementById('tagsContainer');
@@ -17,22 +18,63 @@
   const resultMessage = document.getElementById('resultMessage');
   const resultErrors = document.getElementById('resultErrors');
   const resetButton = document.getElementById('resetButton');
-  const sendForm = document.querySelector('.send-form');
 
+  const recipientsHint = document.getElementById('recipientsHint');
+  const channelTabs = document.querySelectorAll('.channel-tab');
+  const templateOptions = Array.from(templateSelect.options);
+  const templatePicker = SincerelyPicker.enhance(templateSelect, {
+    leading: document.getElementById('templatePickerIcons')
+  });
+
+  const CHANNEL_COPY = JSON.parse(sendForm.dataset.channelCopy);
+
+  let activeChannel = null;
   let sms = false;
   let loadingVariables = false;
 
-  function updateChannel() {
-    const next = templateSelect.selectedOptions[0]?.dataset.channel === 'sms';
-    if (next !== sms) {
-      recipients = [];
-      recipientInput.value = '';
-      renderTags();
-      updateCount();
-    }
-    sms = next;
-    recipientInput.placeholder = sms ? 'International number, e.g. +447700900123' : 'Enter email addresses...';
-    sendButton.querySelector('.btn-text').textContent = sms ? 'Send SMS' : 'Send Emails';
+  function renderTemplateOptions(channel) {
+    const prompt = new Option(CHANNEL_COPY[channel].prompt, '');
+    const options = templateOptions.filter(option => option.dataset.channel === channel);
+    prompt.hidden = true;
+    templateSelect.replaceChildren(prompt, ...options);
+    templateSelect.value = '';
+    templateSelect.dataset.pickerEmpty = CHANNEL_COPY[channel].empty;
+    templatePicker.refresh();
+  }
+
+  // Email addresses and phone numbers do not mix, so a new channel starts with no recipients.
+  function setChannel(channel) {
+    if (channel === activeChannel) return;
+    activeChannel = channel;
+    sms = channel === 'sms';
+    recipients = [];
+    recipientInput.value = '';
+    renderTags();
+    updateCount();
+
+    channelTabs.forEach(tab => {
+      const active = tab.dataset.channel === channel;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active);
+    });
+    document.querySelectorAll('[data-channel-only]').forEach(element => {
+      element.hidden = element.dataset.channelOnly !== channel;
+    });
+
+    const copy = CHANNEL_COPY[channel];
+    recipientInput.placeholder = copy.placeholder;
+    recipientsHint.textContent = copy.hint;
+    sendButton.querySelector('.btn-text').textContent = copy.button;
+
+    renderTemplateOptions(channel);
+    clearVariables();
+    updateSendButton();
+  }
+
+  function clearVariables() {
+    loadingVariables = false;
+    variablesGrid.replaceChildren();
+    templateVariables.style.display = 'none';
   }
 
   function isValidRecipient(recipient) {
@@ -84,7 +126,7 @@
     recipientsCount.className = 'recipients-count';
     if (count >= MAX_RECIPIENTS) {
       recipientsCount.classList.add('limit');
-    } else if (count >= 40) {
+    } else if (count >= Math.floor(MAX_RECIPIENTS * 0.8)) {
       recipientsCount.classList.add('warning');
     }
   }
@@ -158,8 +200,11 @@
   });
 
   // Template selection
+  channelTabs.forEach(tab => {
+    tab.addEventListener('click', () => setChannel(tab.dataset.channel));
+  });
+
   templateSelect.addEventListener('change', async () => {
-    updateChannel();
     variablesGrid.replaceChildren();
     loadingVariables = Boolean(templateSelect.value);
     updateSendButton();
@@ -278,9 +323,8 @@
     renderTags();
     updateCount();
     templateSelect.value = '';
-    updateChannel();
-    templateVariables.style.display = 'none';
-    variablesGrid.innerHTML = '';
+    templatePicker.sync();
+    clearVariables();
     sendResult.style.display = 'none';
     renderErrors([], 0);
     sendForm.style.display = 'block';
@@ -291,7 +335,5 @@
   });
 
   // Initialize
-  updateChannel();
-  updateCount();
-  updateSendButton();
+  setChannel('email');
 })();

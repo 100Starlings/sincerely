@@ -193,7 +193,18 @@ RSpec.describe 'SMS delivery', type: :request do
     template
     options.clear
     get '/sincerely/send'
-    expect(response.body).not_to include('Greeting')
+    expect(response.body).not_to include('Greeting', 'data-channel="sms"')
+  end
+
+  it 'offers an SMS tab on the send page with the SMS templates' do
+    template
+    get '/sincerely/send'
+    expect(response.body).to include('role="tab"', 'data-channel="sms"', 'Greeting')
+  end
+
+  it 'leaves the sandbox warning out of production' do
+    get '/sincerely/send'
+    expect(response.body).not_to include('SMS sandbox')
   end
 
   it 'blocks SMS when disabled' do

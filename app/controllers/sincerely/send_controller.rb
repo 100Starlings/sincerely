@@ -10,6 +10,7 @@ module Sincerely
 
     def new
       @templates = available_templates
+      @max_recipients = MAX_RECIPIENTS
     end
 
     def create
