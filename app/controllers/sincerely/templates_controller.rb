@@ -54,28 +54,28 @@ module Sincerely
     private
 
     def check_channel
-      return if params[:channel].blank? || params[:channel] == 'email'
-      return if params[:channel] == 'sms' && Sincerely.sms_enabled?
+      return if params[:channel].blank? || Templates::NotificationTemplate.enabled_channels.include?(params[:channel])
 
       head :bad_request
     end
 
     def template_class
-      params[:channel] == 'sms' ? Templates::SmsLiquidTemplate : Templates::EmailLiquidTemplate
+      channel = params[:channel].presence || Templates::NotificationTemplate.channel
+      Templates::NotificationTemplate.class_for_channel(channel)
     end
 
     def set_template
-      @template = Sincerely::Templates::NotificationTemplate.find(params[:id])
+      @template = Templates::NotificationTemplate.find(params[:id])
     end
 
     def template_params
-      return params.require(:template).permit(:name, :text_content) if @template.is_a?(Templates::SmsLiquidTemplate)
+      return params.require(:template).permit(:name, :text_content) if @template.sms?
 
       params.require(:template).permit(:name, :subject, :sender, :html_content, :text_content)
     end
 
     def all_templates
-      Sincerely::Templates::NotificationTemplate.order(created_at: :desc)
+      Templates::NotificationTemplate.order(created_at: :desc)
     end
 
     def template_notification_count

@@ -32,12 +32,11 @@ module Sincerely
     private
 
     def available_templates
-      scope = Templates::NotificationTemplate.order(:name)
-      Sincerely.sms_enabled? ? scope : scope.where.not(type: Templates::SmsLiquidTemplate.name)
+      Templates::NotificationTemplate.in_enabled_channels.order(:name)
     end
 
     def sms?
-      template.is_a?(Templates::SmsLiquidTemplate)
+      template.sms?
     end
 
     def template
@@ -84,7 +83,7 @@ module Sincerely
     def build_notification(recipient)
       notification_model.new(
         recipient:,
-        notification_type: sms? ? 'sms' : 'email',
+        notification_type: template.channel,
         template_id: template.id,
         delivery_options: { template_data: }
       )

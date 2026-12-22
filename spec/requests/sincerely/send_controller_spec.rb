@@ -13,6 +13,15 @@ RSpec.describe 'Sincerely::SendController', type: :request do
     )
   end
 
+  describe 'GET /sincerely/send' do
+    it 'offers a template saved without a type as email' do
+      Sincerely::Templates::NotificationTemplate.create!(name: 'Untyped')
+      get '/sincerely/send'
+
+      expect(response.body).to include('<option data-channel="email" value="', 'Untyped')
+    end
+  end
+
   describe 'POST /sincerely/send' do
     context 'when recipients exceed the limit' do
       let(:too_many_recipients) do

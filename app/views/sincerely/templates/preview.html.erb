@@ -6,7 +6,7 @@
   <%= stylesheet_link_tag 'sincerely/template_preview' %>
 </head>
 <body>
-  <% if @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) %>
+  <% if @template.sms? %>
     <h1>SMS · <%= @template.name %></h1>
     <pre><%= @rendered_text %></pre>
   <% else %>
