@@ -33,6 +33,7 @@ All notable changes to this project will be documented in this file.
 - Text values in `sincerely.yml` are kept as written. An all-digit credential became a number, one with a comma an array, and `true` or `no` a boolean, so a webhook password like those never matched. Read credentials with `.to_json`, as YAML converts unquoted values too.
 - An SES bounce event without `bouncedRecipients` no longer raises: its bounce type and subtype become the reason.
 - The notification page shows the **Type** in the same font as the other details.
+- The **Status** filter on **Notifications** keeps the chosen status selected after filtering.
 
 ## [2.0.0] - 2026-12-18
 

@@ -86,6 +86,12 @@ RSpec.describe 'Sincerely::NotificationsController', type: :request do
         expect(response.body).not_to include('bounced@example.com')
       end
 
+      it 'keeps the chosen status selected' do
+        get '/sincerely/notifications', params: { status: 'delivered' }
+
+        expect(response.body).to include('<option value="delivered" selected>')
+      end
+
       it 'filters by recipient' do
         get '/sincerely/notifications', params: { recipient: 'delivered' }
 
