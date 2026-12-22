@@ -734,10 +734,17 @@ code {
 
 /* On mobile the card header stacks and the button sits on the left, so the menu opens to the right. */
 @media (max-width: 768px) {
+  .new-template-dropdown {
+    width: 100%;
+  }
+
+  /* As wide as the header, up to its desktop width, so it stays inside the card on narrow screens. */
   .new-template-menu {
     left: 0;
     right: auto;
-    max-width: calc(100vw - 2rem);
+    min-width: 0;
+    width: 100%;
+    max-width: 18rem;
   }
 }
 
