@@ -41,6 +41,12 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
     expect(untyped.channel).to eq('email')
   end
 
+  it 'renders a template saved without a type with Liquid, as an email template' do
+    untyped.update!(html_content: '<p>Hi {{ name }}</p>')
+
+    expect(untyped.render(:html, 'template_data' => { 'name' => 'Ana' })).to eq('<p>Hi Ana</p>')
+  end
+
   describe '#sms?' do
     it 'is true only for SMS templates' do
       expect([email, sms, untyped].map(&:sms?)).to eq([false, true, false])

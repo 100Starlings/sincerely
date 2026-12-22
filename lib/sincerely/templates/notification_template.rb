@@ -14,8 +14,9 @@ module Sincerely
         renderer.render(content, options&.stringify_keys)
       end
 
+      # Liquid, so a template saved without a type renders like the email template it counts as.
       def renderer
-        raise 'Method should be implemented in concrete class'
+        Sincerely::Renderers::Liquid
       end
 
       scope :for_channel, ->(*channels) { where(type: channels.flat_map { |channel| types_for(channel) }) }
