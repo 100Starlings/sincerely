@@ -11,14 +11,6 @@ module Sincerely
         def user_agent
           event.dig('open', 'userAgent')
         end
-
-        def link
-          nil
-        end
-
-        def feedback_type
-          nil
-        end
       end
     end
   end

@@ -2,10 +2,11 @@
 
 require 'net/http'
 require 'json'
+require_relative 'base'
 
 module Sincerely
   module DeliverySystems
-    class SmsImiConnect
+    class SmsImiConnect < Base
       class Client
         REGIONS = %w[au ca eu in sg uk us].freeze
         PATHS = { 'v1' => '/v1/sms/messages', 'v2' => '/v2/messages' }.freeze

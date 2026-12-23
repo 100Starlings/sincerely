@@ -230,6 +230,52 @@ RSpec.describe 'NotificationModel' do
     end
   end
 
+  describe 'overriding in the including model' do
+    # Named before the mixin is included, as AASM needs the class name.
+    let(:model_class) do
+      stub_const('OverridingNotification', Class.new(ActiveRecord::Base)).class_eval do # rubocop:disable Rails/ApplicationRecord
+        self.table_name = 'notifications'
+        include Sincerely::Mixins::NotificationModel
+
+        def delivery_options_hash
+          super.merge('source' => 'app')
+        end
+
+        self
+      end
+    end
+
+    it 'lets the model call super from its own methods' do
+      model = model_class.new(delivery_options: { subject: 'Hi' })
+
+      expect(model.delivery_options_hash).to eq('subject' => 'Hi', 'source' => 'app')
+    end
+  end
+
+  describe '#render_subject' do
+    let(:template) { Sincerely::Templates::EmailLiquidTemplate.create(name: 'welcome', subject: 'Welcome {{ name }}') }
+
+    def notification_with(delivery_options)
+      Notification.new(recipient: 'recipient', notification_type: 'email', template:, delivery_options:)
+    end
+
+    it "renders the template's subject with the template data" do
+      expect(notification_with(template_data: { name: 'Jane' }).render_subject).to eq('Welcome Jane')
+    end
+
+    it "prefers the delivery options' subject" do
+      notification = notification_with(subject: 'Hi {{ name }}', template_data: { name: 'Jane' })
+
+      expect(notification.render_subject).to eq('Hi Jane')
+    end
+
+    it 'is empty without any subject' do
+      template.update!(subject: nil)
+
+      expect(notification_with({}).render_subject).to eq('')
+    end
+  end
+
   describe '#render_content' do
     subject(:render_content) { model.render_content(content_type) }
 

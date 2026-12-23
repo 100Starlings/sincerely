@@ -15,10 +15,6 @@ module Sincerely
         def link
           event.dig('click', 'link')
         end
-
-        def feedback_type
-          nil
-        end
       end
     end
   end

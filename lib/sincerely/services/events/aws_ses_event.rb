@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
+require_relative 'base_event'
+
 module Sincerely
   module Services
     module Events
-      class AwsSesEvent
+      class AwsSesEvent < BaseEvent
         attr_reader :event
 
         class << self
@@ -25,11 +27,16 @@ module Sincerely
         end
 
         def initialize(event_payload)
+          super()
           @event = event_payload
         end
 
         def event_type
           self.class.event_type(event)
+        end
+
+        def notification_type
+          'email'
         end
 
         def message_id
@@ -42,10 +49,6 @@ module Sincerely
 
         def timestamp
           Time.parse(event.dig(event_type, 'timestamp') || event.dig('mail', 'timestamp')) # rubocop:disable Rails/TimeZone
-        end
-
-        def options
-          nil
         end
 
         def delivery_system

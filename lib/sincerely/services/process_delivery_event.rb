@@ -17,7 +17,7 @@ module Sincerely
       }.freeze
       private_constant :EVENTS
 
-      delegate :event_type, :message_id, :recipient, :timestamp, :options, :delivery_system,
+      delegate :event_type, :notification_type, :message_id, :recipient, :timestamp, :options, :delivery_system,
                to: :event
 
       class << self
@@ -52,29 +52,17 @@ module Sincerely
 
       def process_event
         handling = EVENTS.fetch(event_type.to_s)
-        transition(handling[:transition], **failure_attributes)
+        transition(handling[:transition])
         create_event(handling[:record]) if handling[:record]
       end
 
-      def failure_attributes
-        case event_type.to_s
-        when 'bounce' then { error_message: bounce_reason }
-        when 'complaint' then { error_message: event.feedback_type }
-        when 'reject' then { error_message: event.rejection_reason }
-        else {}
-        end
-      end
-
-      def transition(event_name, **attributes)
+      # Failure events (bounce, complaint, reject) keep their reason in error_message.
+      def transition(event_name)
         return unless notification.aasm.may_fire_event?(event_name)
 
-        notification.assign_attributes(attributes)
+        reason = event.failure_reason.presence
+        notification.error_message = reason if reason
         notification.aasm.fire!(event_name)
-      end
-
-      def bounce_reason
-        options[:diagnostic_code].presence ||
-          [event.delivery_event_type, event.delivery_event_subtype].compact_blank.join(' / ').presence
       end
 
       def create_event(record)
@@ -99,7 +87,12 @@ module Sincerely
       def notification
         return @notification if defined?(@notification)
 
-        @notification = Sincerely.notification_model.find_by(message_id:, notification_type: 'email')
+        @notification = Sincerely.notification_model.find_by(**notification_lookup)
+      end
+
+      # Message ids are only unique within a provider, so the event's channel narrows the lookup.
+      def notification_lookup
+        { message_id:, notification_type: }.compact
       end
     end
   end

@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'base'
 require_relative 'sms_imi_connect_client'
 
 module Sincerely
   module DeliverySystems
-    class SmsImiConnect
+    class SmsImiConnect < Base
+      DELIVERY_SYSTEM = :imi_connect
       NUMBER = /\A\+[1-9]\d{1,14}\z/
       ENDPOINT = URI('https://api.imiconnect.io/v2/messages')
       SANDBOX_ENDPOINT = URI('https://api.us.webexconnect.io/v1/sms/messages')
@@ -24,13 +26,8 @@ module Sincerely
         end
       end
 
-      def self.call(notification:, options: {})
-        new(notification, options).deliver
-      end
-
-      def initialize(notification, options)
-        @notification = notification
-        @options = (options || {}).symbolize_keys
+      def initialize(notification:, options: nil)
+        super
         @sandbox = self.class.sandbox?(@options[:sandbox])
         @client = Client.new(api_key: @options[:api_key], sandbox: @sandbox,
                              api_version: @options[:api_version], region: @options[:region])
@@ -39,12 +36,7 @@ module Sincerely
       def deliver
         return true if notification.accepted?
 
-        # Claim before HTTP. Hosts should deliver after their transaction commits.
-        payload = claim
-        message_id = @client.submit(payload)
-        notification.assign_attributes(message_id:, sent_at: Time.current, delivery_system: provider,
-                                       error_message: nil)
-        notification.set_accepted!
+        super
       rescue Rejected => e
         record_failure(e.message, rejected: true)
         raise
@@ -58,10 +50,19 @@ module Sincerely
 
       private
 
-      attr_reader :notification, :options
+      def delivery_system
+        @sandbox ? :imi_connect_sandbox : super
+      end
 
-      def provider
-        @sandbox ? 'imi_connect_sandbox' : 'imi_connect'
+      # Claim before HTTP. Hosts should deliver after their transaction commits.
+      def send_message
+        payload = claim
+        @client.submit(payload)
+      end
+
+      def update_notification(message_id, delivery_system)
+        notification.assign_attributes(message_id:, delivery_system:, sent_at: Time.current, error_message: nil)
+        notification.set_accepted!
       end
 
       def claim
@@ -79,15 +80,13 @@ module Sincerely
       end
 
       def build_payload
-        template = notification.template
+        template = notification.template # read again: the lock in claim reloads the notification
         unless notification.notification_type == 'sms' && template.is_a?(Templates::SmsLiquidTemplate)
           raise DeliveryError, 'SMS template required'
         end
         raise DeliveryError, 'Missing SMS API key' if options[:api_key].blank?
         raise DeliveryError, 'Invalid SMS number' unless NUMBER.match?(notification.recipient)
-        if notification.delivery_options_hash['attachments'].present?
-          raise DeliveryError, 'SMS cannot include attachments'
-        end
+        raise DeliveryError, 'SMS cannot include attachments' if attachments.present?
 
         sender = @sandbox ? options[:sender] : (template.sender.presence || options[:sender])
         allowed = [options[:sender], *options[:allowed_senders]]
