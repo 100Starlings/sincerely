@@ -21,6 +21,8 @@ class TestApp < Rails::Application
   config.active_record.maintain_test_schema = false
   config.paths['config/database'] = [File.expand_path('config/database.yml', __dir__)]
   config.paths['config/routes.rb'] = []
+  # As in apps on Rails 7.1+ defaults: commit callbacks run on the first instance saved per row.
+  config.active_record.run_commit_callbacks_on_first_saved_instances_in_transaction = true
 end
 
 Rails.application.initialize!
@@ -33,6 +35,10 @@ require 'support/aws_ses_webhook_controller'
 require 'support/api_aws_ses_webhook_controller'
 require 'support/overriding_aws_ses_webhook_controller'
 require 'support/delegating_aws_ses_webhook_controller'
+require 'support/mailjet_webhook_controller'
+require 'support/api_mailjet_webhook_controller'
+require 'support/overriding_mailjet_webhook_controller'
+require 'support/delegating_mailjet_webhook_controller'
 
 Rails.application.routes.draw do
   mount Sincerely::Engine => '/sincerely'
@@ -40,6 +46,10 @@ Rails.application.routes.draw do
   post '/api_aws_ses_webhook', to: 'api_aws_ses_webhook#create'
   post '/overriding_aws_ses_webhook', to: 'overriding_aws_ses_webhook#create'
   post '/delegating_aws_ses_webhook', to: 'delegating_aws_ses_webhook#receive'
+  post '/mailjet_webhook', to: 'mailjet_webhook#create'
+  post '/api_mailjet_webhook', to: 'api_mailjet_webhook#create'
+  post '/overriding_mailjet_webhook', to: 'overriding_mailjet_webhook#create'
+  post '/delegating_mailjet_webhook', to: 'delegating_mailjet_webhook#receive'
 end
 
 require 'rspec/rails'

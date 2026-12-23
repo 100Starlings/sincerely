@@ -7,11 +7,14 @@ require 'sincerely'
 require 'database_cleaner/active_record'
 require 'generator_spec'
 require 'action_controller'
+require 'webmock/rspec'
 
 require 'support/database_config'
 require 'support/notification'
 require 'support/sincerely/delivery_event'
 require 'support/sincerely/engagement_event'
+require 'support/shared_examples/processed_delivery_events'
+require 'support/shared_examples/webhook_controller_generators'
 
 include DatabaseConfig # rubocop:disable Style/MixinUsage
 

@@ -157,23 +157,8 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
     end
   end
 
-  # Each SES event, built from a real payload, goes through ProcessDeliveryEvent: an adapter that
-  # breaks the event contract fails here, even though the service specs use doubles.
   describe 'processing by ProcessDeliveryEvent' do
-    let(:event) { JSON.parse(File.read("spec/sincerely/fixtures/aws_ses_events/#{fixture}.json")) }
-    let(:notification) do
-      Notification.create!(recipient: 'recipient@example.com', notification_type: 'email',
-                           message_id: aws_ses_event.message_id, delivery_state: initial_state)
-    end
-
-    before do
-      allow(Sincerely).to receive(:config)
-        .and_return(instance_double(Sincerely::SincerelyConfig, notification_model_name: 'Notification'))
-      notification
-      Sincerely::Services::ProcessDeliveryEvent.call(event: aws_ses_event)
-    end
-
-    {
+    it_behaves_like 'events processed by ProcessDeliveryEvent', fixtures: 'aws_ses_events', cases: {
       'send' => ['draft', 'accepted', nil, nil],
       'reject' => ['draft', 'rejected', 'Bad content', nil],
       'delivery' => ['accepted', 'delivered', nil, Sincerely::DeliveryEvent],
@@ -181,21 +166,8 @@ RSpec.describe Sincerely::Services::Events::AwsSesEvent do
       'complaint' => ['delivered', 'complained', 'abuse', Sincerely::EngagementEvent],
       'open' => ['delivered', 'opened', nil, Sincerely::EngagementEvent],
       'click' => ['opened', 'clicked', nil, Sincerely::EngagementEvent]
-    }.each do |name, (from, to, reason, record)|
-      context "with the #{name} event" do
-        let(:fixture) { name }
-        let(:initial_state) { from }
-
-        it "moves the notification from #{from} to #{to}" do
-          expect(notification.reload).to have_attributes(delivery_state: to, error_message: reason)
-        end
-
-        it(record ? "records it as #{record.name.demodulize}" : 'records no event') do
-          models = [Sincerely::DeliveryEvent, Sincerely::EngagementEvent]
-
-          expect(models.index_with(&:count)).to eq(models.index_with { |model| model == record ? 1 : 0 })
-        end
-      end
+    } do
+      let(:processed_event) { described_class.event_for(payload) }
     end
   end
 end
