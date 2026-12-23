@@ -1,6 +1,6 @@
 defaults: &defaults
   notification_model_name: Notification
-  delivery_methods:
+  delivery_methods: &delivery_methods
     email:
       delivery_system: Sincerely::DeliverySystems::EmailAwsSes
       options:
@@ -13,6 +13,14 @@ test:
 
 development:
   <<: *defaults
+  delivery_methods:
+    <<: *delivery_methods
+    sms:
+      delivery_system: Sincerely::DeliverySystems::SmsImiConnect
+      options:
+        sandbox: true
+        api_key: <%%= ENV['SMS_SANDBOX_API_KEY'].to_json %>
+        sender: <%%= ENV['SMS_SANDBOX_SENDER'].to_json %>
 
 staging:
   <<: *defaults

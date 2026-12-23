@@ -13,9 +13,12 @@ module Sincerely
     end
 
     def create
+      return render_error('Template not found') unless template
+      if sms? && recipients.any? { |number| !DeliverySystems::SmsImiConnect::NUMBER.match?(number) }
+        return render_error('Use international phone numbers such as +447700900123')
+      end
       return render_error('No valid recipients provided') if recipients.empty?
       return render_error("Maximum #{MAX_RECIPIENTS} recipients allowed") if recipients.size > MAX_RECIPIENTS
-      return render_error('Template not found') unless template
 
       render json: send_results
     end
@@ -29,11 +32,18 @@ module Sincerely
     private
 
     def available_templates
-      Sincerely::Templates::NotificationTemplate.order(:name)
+      scope = Templates::NotificationTemplate.order(:name)
+      Sincerely.sms_enabled? ? scope : scope.where.not(type: Templates::SmsLiquidTemplate.name)
+    end
+
+    def sms?
+      template.is_a?(Templates::SmsLiquidTemplate)
     end
 
     def template
-      @template ||= Sincerely::Templates::NotificationTemplate.find_by(id: params[:template_id] || params[:id])
+      return @template if defined?(@template)
+
+      @template = available_templates.find_by(id: params[:template_id] || params[:id])
     end
 
     def recipients
@@ -74,7 +84,7 @@ module Sincerely
     def build_notification(recipient)
       notification_model.new(
         recipient:,
-        notification_type: 'email',
+        notification_type: sms? ? 'sms' : 'email',
         template_id: template.id,
         delivery_options: { template_data: }
       )
@@ -84,11 +94,12 @@ module Sincerely
       notification.deliver
       results[:sent] += 1
     rescue StandardError => e
-      Rails.logger.error("Sincerely delivery failed for #{recipient}: #{e.class}: #{e.message}")
+      Rails.logger.error("Sincerely delivery failed for notification #{notification.id} (#{e.class})")
       record_failure(results, recipient, 'Delivery failed')
     end
 
     def record_failure(results, recipient, error)
+      recipient = "***#{recipient.last(4)}" if sms?
       results[:failed] += 1
       results[:errors] << { recipient:, error: }
     end
@@ -98,13 +109,8 @@ module Sincerely
     end
 
     def parse_recipients(input)
-      return [] if input.blank?
-
-      input.split(RECIPIENT_DELIMITER)
-           .map(&:strip)
-           .compact_blank
-           .grep(EMAIL_PATTERN)
-           .uniq
+      entries = input.to_s.split(RECIPIENT_DELIMITER).compact_blank.uniq
+      sms? ? entries : entries.grep(EMAIL_PATTERN)
     end
 
     def extract_liquid_variables
@@ -114,6 +120,8 @@ module Sincerely
     end
 
     def template_content
+      return template.text_content.to_s if sms?
+
       [template.subject, template.html_content, template.text_content].compact.join(' ')
     end
   end

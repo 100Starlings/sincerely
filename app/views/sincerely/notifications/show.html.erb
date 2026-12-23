@@ -5,7 +5,7 @@
     </button>
     <h1 class="page-title">Notification #<%= @notification.id %></h1>
   </div>
-  <p class="page-subtitle">Sent to <%= @notification.recipient %></p>
+  <p class="page-subtitle">Recipient · <%= @notification.recipient %></p>
 </div>
 
 <div class="grid grid-2">
@@ -20,6 +20,12 @@
           <span class="badge badge-<%= @notification.delivery_state %>"><%= @notification.delivery_state.humanize %></span>
         </span>
       </div>
+      <% if @notification.notification_type == 'sms' && @notification.error_message.present? %>
+        <div class="detail-row">
+          <span class="detail-label">SMS submission</span>
+          <span class="detail-value"><%= @notification.error_message.humanize %></span>
+        </div>
+      <% end %>
       <div class="detail-row">
         <span class="detail-label">Recipient</span>
         <span class="detail-value"><%= @notification.recipient %></span>
