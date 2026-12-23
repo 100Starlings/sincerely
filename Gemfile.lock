@@ -8,7 +8,7 @@ PATH
       aws-sdk-sns (~> 1.82)
       liquid (~> 5.5)
       mail (>= 2.7)
-      railties (>= 6)
+      railties (>= 7.1)
 
 GEM
   remote: https://rubygems.org/
