@@ -13,7 +13,9 @@ module Sincerely
         extend ActiveSupport::Concern
 
         included do # rubocop:disable Metrics/BlockLength
-          skip_before_action :verify_authenticity_token, only: [:create]
+          # raise: false, so the mixin can be included in a controller without CSRF protection
+          # (an ActionController::API one, for instance), where the callback does not exist.
+          skip_before_action :verify_authenticity_token, only: [:create], raise: false
 
           def create
             verifier.authenticate!(request.raw_post)
@@ -24,7 +26,8 @@ module Sincerely
             when 'SubscriptionConfirmation'
               confirm_subscription
             when 'Notification'
-              logger&.info event_payload # temporary log
+              # Debug only: the payload holds the recipients' email addresses and IPs.
+              logger&.debug { "[Sincerely] SNS notification: #{event_payload}" }
               event = Sincerely::Services::Events::AwsSesEvent.event_for(event_payload)
               Sincerely::Services::ProcessDeliveryEvent.call(event:)
             end
@@ -68,13 +71,18 @@ module Sincerely
             false
           end
 
+          # Memoized, as the debug log and the event both read it.
           def event_payload
+            return @event_payload if defined?(@event_payload)
+
             message = posted_message_body['Message']
-            JSON.parse(message) if message.present?
+            @event_payload = (JSON.parse(message) if message.present?)
           end
 
+          # Empty when the email delivery method or its options are not configured, so the webhook
+          # answers 403 (no topic_arn) instead of raising.
           def delivery_options
-            Sincerely.config.delivery_methods.dig('email', 'options').symbolize_keys
+            (Sincerely.config.delivery_methods&.dig('email', 'options') || {}).symbolize_keys
           end
 
           def confirm_subscription

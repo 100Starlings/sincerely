@@ -176,6 +176,32 @@ RSpec.describe 'Sincerely::NotificationsController', type: :request do
       expect(response.body).to include('show@example.com')
     end
 
+    it 'renders each detail as a labelled row' do
+      get "/sincerely/notifications/#{notification.id}"
+
+      expect(response.body).to include('<span class="detail-label">Message ID</span>')
+      expect(response.body).to include('<code>msg-show-123</code>')
+      expect(response.body).to include('<span class="badge badge-delivered">Delivered</span>')
+      expect(response.body).to include(notification.created_at.strftime('%b %d, %Y %H:%M:%S'))
+    end
+
+    it 'does not display an error without an error message' do
+      get "/sincerely/notifications/#{notification.id}"
+
+      expect(response.body).not_to include('<span class="detail-label">Error</span>')
+    end
+
+    context 'with an error message' do
+      before { notification.update!(delivery_state: 'bounced', error_message: 'smtp; 550 5.1.1 <jane> unknown') }
+
+      it 'displays the error message, escaped' do
+        get "/sincerely/notifications/#{notification.id}"
+
+        expect(response.body).to include('<span class="detail-label">Error</span>')
+        expect(response.body).to include('smtp; 550 5.1.1 &lt;jane&gt; unknown')
+      end
+    end
+
     context 'with event timeline' do
       before do
         Sincerely::DeliveryEvent.create!(

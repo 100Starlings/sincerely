@@ -18,22 +18,10 @@
       </div>
     </div>
     <div class="details-grid">
-      <div class="detail-row">
-        <span class="detail-label">Subject</span>
-        <span class="detail-value"><%= @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : @template.subject %></span>
-      </div>
-      <div class="detail-row">
-        <span class="detail-label">Sender</span>
-        <span class="detail-value"><%= @template.sender.presence || 'Configured sender' %></span>
-      </div>
-      <div class="detail-row">
-        <span class="detail-label">Created</span>
-        <span class="detail-value"><%= @template.created_at.strftime('%b %d, %Y %H:%M') %></span>
-      </div>
-      <div class="detail-row">
-        <span class="detail-label">Updated</span>
-        <span class="detail-value"><%= @template.updated_at.strftime('%b %d, %Y %H:%M') %></span>
-      </div>
+      <%= render 'sincerely/shared/detail_row', label: 'Subject', value: @template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : @template.subject %>
+      <%= render 'sincerely/shared/detail_row', label: 'Sender', value: @template.sender.presence || 'Configured sender' %>
+      <%= render 'sincerely/shared/detail_row', label: 'Created', value: @template.created_at.strftime('%b %d, %Y %H:%M') %>
+      <%= render 'sincerely/shared/detail_row', label: 'Updated', value: @template.updated_at.strftime('%b %d, %Y %H:%M') %>
     </div>
   </div>
 

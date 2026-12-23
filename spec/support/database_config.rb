@@ -87,8 +87,8 @@ module DatabaseConfig
         t.string :event_type
         t.string :recipient
         t.string :ip_address
-        t.string :user_agent
-        t.string :link
+        t.string :user_agent, limit: 255 # as MySQL creates it
+        t.string :link, limit: 255 # as MySQL creates it
         t.string :feedback_type
         t.text :options
         t.datetime :timestamp

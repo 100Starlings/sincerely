@@ -7,7 +7,8 @@ defaults: &defaults
         region: <%%= ENV['AWS_REGION'] %>
         access_key_id: <%%= ENV['AWS_ACCESS_KEY_ID'] %>
         secret_access_key: <%%= ENV['AWS_SECRET_ACCESS_KEY'] %>
-        configuration_set_name: config_set
+        configuration_set_name: <%%= ENV['AWS_SES_CONFIGURATION_SET'] %>
+        topic_arn: <%%= ENV['AWS_SNS_TOPIC_ARN'] %>
 test:
   <<: *defaults
 

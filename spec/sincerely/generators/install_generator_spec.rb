@@ -47,6 +47,14 @@ RSpec.describe Sincerely::Generators::InstallGenerator do
           expect(content).to include('model_name: Notification')
         end
       end
+
+      it 'keeps the ENV lookups for the app to evaluate, including the topic_arn the SES webhook requires' do
+        assert_file('config/sincerely.yml') do |content|
+          expect(content).to include("region: <%= ENV['AWS_REGION'] %>")
+          expect(content).to include("configuration_set_name: <%= ENV['AWS_SES_CONFIGURATION_SET'] %>")
+          expect(content).to include("topic_arn: <%= ENV['AWS_SNS_TOPIC_ARN'] %>")
+        end
+      end
     end
   end
 end
