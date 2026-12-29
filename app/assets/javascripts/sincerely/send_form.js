@@ -31,6 +31,13 @@
   let activeChannel = null;
   let sms = false;
   let loadingVariables = false;
+  // Bumped by each variables request and by clearing them, so only the latest response is drawn.
+  let variablesRequest = 0;
+  // The values a restored draft fills in once its fields are drawn.
+  let pendingValues = {};
+  // What each channel holds while another one is shown, so switching tabs loses nothing.
+  // Kept in memory only: recipients are not stored in the browser.
+  const drafts = {};
 
   function renderTemplateOptions(channel) {
     const prompt = new Option(CHANNEL_COPY[channel].prompt, '');
@@ -42,12 +49,22 @@
     templatePicker.refresh();
   }
 
-  // Email addresses and phone numbers do not mix, so a new channel starts with no recipients.
+  function saveDraft() {
+    if (!activeChannel) return;
+    // While the fields are loading, the values are still the ones waiting to fill them.
+    const values = loadingVariables ? pendingValues : templateData();
+    drafts[activeChannel] = { recipients: [...recipients], templateId: templateSelect.value, values };
+  }
+
+  // Email addresses and phone numbers do not mix, so each channel keeps its own recipients,
+  // template and values: the current ones are saved and the new channel's draft is restored.
   function setChannel(channel) {
     if (channel === activeChannel) return;
+    saveDraft();
     activeChannel = channel;
     sms = channel === 'sms';
-    recipients = [];
+    const draft = drafts[channel] || { recipients: [], templateId: '', values: {} };
+    recipients = [...draft.recipients];
     recipientInput.value = '';
     renderTags();
     updateCount();
@@ -68,6 +85,11 @@
 
     renderTemplateOptions(channel);
     clearVariables();
+    if (draft.templateId) {
+      templateSelect.value = draft.templateId;
+      templatePicker.sync();
+      loadVariables(draft.templateId, draft.values);
+    }
     updateSendButton();
   }
 
@@ -77,6 +99,7 @@
   }
 
   function clearVariables() {
+    variablesRequest++;
     loadingVariables = false;
     variablesGrid.replaceChildren();
     templateVariables.style.display = 'none';
@@ -209,13 +232,24 @@
     tab.addEventListener('click', () => setChannel(tab.dataset.channel));
   });
 
-  // Template selection
-  templateSelect.addEventListener('change', async () => {
+  // The values typed in the variable fields, by variable name.
+  function templateData() {
+    const data = {};
+    variablesGrid.querySelectorAll('input').forEach(input => {
+      const name = input.name.match(/template_data\[(\w+)\]/);
+      if (name) data[name[1]] = input.value;
+    });
+    return data;
+  }
+
+  // Draws the template's variable fields, filled with values when a draft is restored.
+  async function loadVariables(templateId, values = {}) {
+    const request = ++variablesRequest;
+    pendingValues = values;
     variablesGrid.replaceChildren();
-    loadingVariables = Boolean(templateSelect.value);
+    loadingVariables = Boolean(templateId);
     updateSendButton();
 
-    const templateId = templateSelect.value;
     if (!templateId) {
       templateVariables.style.display = 'none';
       return;
@@ -226,7 +260,7 @@
       const response = await fetch(variablesUrl);
       const data = await response.json();
 
-      if (templateSelect.value !== templateId) return;
+      if (request !== variablesRequest) return;
       if (!response.ok) throw new Error('Unable to load variables');
       loadingVariables = false;
       updateSendButton();
@@ -240,12 +274,17 @@
             </div>
           `;
         }).join('');
+        // Set as properties, not in the HTML, so the values need no escaping.
+        data.variables.forEach(v => {
+          const input = document.getElementById(`var_${v}`);
+          if (input && values[v] !== undefined) input.value = values[v];
+        });
         templateVariables.style.display = 'block';
       } else {
         templateVariables.style.display = 'none';
       }
     } catch (err) {
-      if (templateSelect.value !== templateId) return;
+      if (request !== variablesRequest) return;
       // Back to the placeholder, so picking the same template again is a change and retries.
       templateSelect.value = '';
       templatePicker.sync();
@@ -254,7 +293,10 @@
       templateVariables.style.display = 'none';
       alert('Failed to load template variables. Select a template again.');
     }
-  });
+  }
+
+  // Template selection
+  templateSelect.addEventListener('change', () => loadVariables(templateSelect.value));
 
   // Send handler
   sendButton.addEventListener('click', async () => {
@@ -263,15 +305,6 @@
 
     const templateId = templateSelect.value;
     if (!templateId) return;
-
-    // Collect template data
-    const templateData = {};
-    variablesGrid.querySelectorAll('input').forEach(input => {
-      const name = input.name.match(/template_data\[(\w+)\]/);
-      if (name) {
-        templateData[name[1]] = input.value;
-      }
-    });
 
     // The result describes the channel the send started on.
     const sentSms = sms;
@@ -294,7 +327,7 @@
         body: JSON.stringify({
           recipients: validRecipients.join(','),
           template_id: templateId,
-          template_data: templateData
+          template_data: templateData()
         })
       });
 
