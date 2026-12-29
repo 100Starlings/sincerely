@@ -61,6 +61,8 @@
 
   function saveDraft() {
     if (!activeChannel) return;
+    // Not every browser blurs the input when a tab is clicked, so take what is still typed.
+    commitRecipientInput();
     // While the fields are loading, the values are still the ones waiting to fill them.
     const values = loadingVariables ? pendingValues : templateData();
     drafts[activeChannel] = { recipients: [...recipients], templateId: templateSelect.value, values };
@@ -212,6 +214,15 @@
     resultErrors.hidden = lines.length === 0;
   }
 
+  // Turns what is typed in the recipients input into tags.
+  function commitRecipientInput() {
+    const value = recipientInput.value.trim();
+    if (value) {
+      parseRecipients(value);
+      recipientInput.value = '';
+    }
+  }
+
   function parseRecipients(input) {
     const entries = input.split(/[\s,;]+/).filter(e => e.trim());
     entries.forEach(addRecipient);
@@ -221,11 +232,7 @@
   recipientInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ',' || e.key === ' ' || e.key === 'Tab') {
       e.preventDefault();
-      const value = recipientInput.value.trim();
-      if (value) {
-        parseRecipients(value);
-        recipientInput.value = '';
-      }
+      commitRecipientInput();
     } else if (e.key === 'Backspace' && !recipientInput.value && recipients.length) {
       removeRecipient(recipients[recipients.length - 1]);
     }
@@ -238,13 +245,7 @@
     recipientInput.value = '';
   });
 
-  recipientInput.addEventListener('blur', () => {
-    const value = recipientInput.value.trim();
-    if (value) {
-      parseRecipients(value);
-      recipientInput.value = '';
-    }
-  });
+  recipientInput.addEventListener('blur', commitRecipientInput);
 
   tagsContainer.addEventListener('click', () => {
     recipientInput.focus();
