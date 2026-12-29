@@ -59,6 +59,17 @@ RSpec.describe 'SMS delivery', type: :request do
     expect { notification.deliver }.to raise_error(Sincerely::Error, /SMS template/)
   end
 
+  context "with an app's own template class of the SMS channel" do
+    let(:template) { CustomSmsTemplate.create!(name: 'Custom greeting', text_content: 'Hi {{ name }}') }
+
+    it 'submits it like an SMS template' do
+      request = expected_request
+      notification.deliver
+      expect(request).to have_been_requested.once
+      expect(notification.reload).to have_attributes(accepted_attributes)
+    end
+  end
+
   it 'exposes text variables in the manual send form' do
     get "/sincerely/send/template_variables/#{template.id}"
     expect(response.parsed_body).to eq('variables' => ['name'])
