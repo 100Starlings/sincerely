@@ -62,7 +62,7 @@ module Sincerely
     end
 
     def template_class
-      channel = params[:channel].presence || Templates::NotificationTemplate.channel
+      channel = params[:channel].presence || Templates::EmailLiquidTemplate.channel
       Templates::NotificationTemplate.class_for_channel(channel)
     end
 

@@ -5,6 +5,7 @@ require 'spec_helper'
 RSpec.describe Sincerely::Templates::NotificationTemplate do
   let!(:email) { Sincerely::Templates::EmailLiquidTemplate.create!(name: 'Email') }
   let!(:sms) { Sincerely::Templates::SmsLiquidTemplate.create!(name: 'SMS', text_content: 'Hi') }
+  let!(:push) { CustomPushTemplate.create!(name: 'Push') }
 
   describe '.for_channel' do
     it 'finds email templates' do
@@ -17,8 +18,8 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
   end
 
   describe '.channel_counts' do
-    it 'counts each channel and all templates' do
-      expect(described_class.channel_counts).to eq('email' => 1, 'sms' => 1, 'all' => 2)
+    it 'counts each channel the dashboard offers and all templates' do
+      expect(described_class.channel_counts).to eq('email' => 1, 'sms' => 1, 'all' => 3)
     end
   end
 
@@ -50,13 +51,14 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
     expect(template.errors).to be_of_kind(:type, :exclusion)
   end
 
-  it 'leaves the renderer to its subclasses' do
+  it 'leaves the channel and the renderer to its subclasses' do
+    expect { described_class.channel }.to raise_error(NotImplementedError, /must implement self.channel/)
     expect { described_class.new.renderer }.to raise_error(NotImplementedError, /must implement renderer/)
   end
 
   describe '#sms?' do
     it 'is true only for SMS templates' do
-      expect([email, sms].map(&:sms?)).to eq([false, true])
+      expect([email, sms, push].map(&:sms?)).to eq([false, true, false])
     end
   end
 end

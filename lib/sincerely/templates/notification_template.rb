@@ -20,9 +20,9 @@ module Sincerely
       scope :for_channel, ->(*channels) { where(type: channels.flat_map { |channel| types_for(channel) }) }
       scope :in_enabled_channels, -> { for_channel(*enabled_channels) }
 
-      # Email unless a subclass says otherwise.
+      # 'email', 'sms' or 'push', as in the notification_type of the notifications the template is for.
       def self.channel
-        'email'
+        raise NotImplementedError, "#{self} must implement self.channel"
       end
 
       def self.channel_classes
@@ -55,7 +55,7 @@ module Sincerely
       end
 
       def sms?
-        channel == SmsLiquidTemplate.channel
+        channel == 'sms'
       end
     end
   end

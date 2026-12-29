@@ -6,6 +6,10 @@ require 'sincerely/templates/notification_template'
 module Sincerely
   module Templates
     class EmailLiquidTemplate < NotificationTemplate
+      def self.channel
+        'email'
+      end
+
       def renderer
         Sincerely::Renderers::Liquid
       end

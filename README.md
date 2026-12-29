@@ -333,6 +333,12 @@ class SetNotificationTemplatesType < ActiveRecord::Migration[7.1]
   def down; end
 end
 ```
+* If your app has template classes that inherit directly from `Sincerely::Templates::NotificationTemplate`, tell their channel, or the dashboard's **Templates** and **Send** pages raise `NotImplementedError` once one of those templates is saved. Subclasses of `EmailLiquidTemplate` and `SmsLiquidTemplate` inherit it:
+```ruby
+def self.channel
+  'email'
+end
+```
 * `opened`, `clicked` and `complained` can now follow `accepted` directly. If you count or filter notifications by state, expect those transitions.
 * If your app calls `deliver` inside a transaction or `with_lock`, move it out (see `Usage`): a delivery event that arrives before the commit is ignored.
 * When switching to Mailjet or adding SMS, set its options (see `Configuration`) and handle `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient` where your app retries or rejects failed deliveries, for example in a delivery job's lists of errors.
