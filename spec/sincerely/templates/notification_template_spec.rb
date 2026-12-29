@@ -50,6 +50,10 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
     expect(template.errors).to be_of_kind(:type, :exclusion)
   end
 
+  it 'leaves the renderer to its subclasses' do
+    expect { described_class.new.renderer }.to raise_error(NotImplementedError, /must implement renderer/)
+  end
+
   describe '#sms?' do
     it 'is true only for SMS templates' do
       expect([email, sms].map(&:sms?)).to eq([false, true])

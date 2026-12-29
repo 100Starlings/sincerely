@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'sincerely/renderers/liquid'
 require 'sincerely/templates/notification_template'
 
 module Sincerely
