@@ -88,13 +88,6 @@ RSpec.describe 'Sincerely::TemplatesController', type: :request do
         expect(response.body).to include('Code SMS', 'Welcome Email')
       end
 
-      it 'counts and lists a template saved without a type as email' do
-        Sincerely::Templates::NotificationTemplate.create!(name: 'Legacy')
-        get '/sincerely/templates', params: { channel: 'email' }
-
-        expect(response.body).to include('All (3)', 'Email (2)', 'SMS (1)', 'Legacy')
-      end
-
       it 'lists a template of a channel the dashboard does not offer' do
         CustomPushTemplate.create!(name: 'Alert')
         get '/sincerely/templates'

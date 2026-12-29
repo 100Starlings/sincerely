@@ -22,6 +22,7 @@ All notable changes to this project will be documented in this file.
 - The send page lists the failed recipients with the reason, when the delivery system raises a `Sincerely::DeliveryError`. Any other error still shows as `Delivery failed`. SMS numbers are masked.
 
 ### Changed
+- **Breaking**: `NotificationTemplate` can't be saved itself, only its subclasses: a template without a `type` is invalid. Existing ones need a type, or the dashboard's **Templates** page raises (see [Upgrading](README.md#upgrading)).
 - The dashboard's template picker and the **Status**, **Template** and **Type** filters use a styled dropdown that looks the same in every browser. The **Notifications** filter card is titled **Filters**, like the other pages.
 - Open, click and complaint events also move a notification out of `accepted`: they imply the email was delivered, and the delivery event may arrive late or not be published at all. A complaint received that way now records its reason and instruments `delivery_failed.sincerely`.
 - The SES webhook logs the SNS payload at debug level instead of info, as it holds recipients' email addresses and IPs.

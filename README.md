@@ -321,6 +321,18 @@ The event name is also available as `Sincerely::Mixins::DeliveryFailureEvent::DE
 
 ### To 2.1.0
 * Add the index on `message_id` if your notifications table was created by an earlier version of the generator (see `Getting Started`).
+* Give a type to the templates saved without one, or the dashboard's **Templates** page raises `NotImplementedError`. They could not be rendered before, and count as email:
+```ruby
+class SetNotificationTemplatesType < ActiveRecord::Migration[7.1]
+  def up
+    execute <<~SQL
+      UPDATE notification_templates SET type = 'Sincerely::Templates::EmailLiquidTemplate' WHERE type IS NULL OR type = ''
+    SQL
+  end
+
+  def down; end
+end
+```
 * `opened`, `clicked` and `complained` can now follow `accepted` directly. If you count or filter notifications by state, expect those transitions.
 * If your app calls `deliver` inside a transaction or `with_lock`, move it out (see `Usage`): a delivery event that arrives before the commit is ignored.
 * When switching to Mailjet or adding SMS, set its options (see `Configuration`) and handle `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient` where your app retries or rejects failed deliveries, for example in a delivery job's lists of errors.

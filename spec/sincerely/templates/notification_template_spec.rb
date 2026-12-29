@@ -5,11 +5,10 @@ require 'spec_helper'
 RSpec.describe Sincerely::Templates::NotificationTemplate do
   let!(:email) { Sincerely::Templates::EmailLiquidTemplate.create!(name: 'Email') }
   let!(:sms) { Sincerely::Templates::SmsLiquidTemplate.create!(name: 'SMS', text_content: 'Hi') }
-  let!(:untyped) { described_class.create!(name: 'Untyped') }
 
   describe '.for_channel' do
-    it 'finds email templates, a template saved without a type included' do
-      expect(described_class.for_channel('email')).to contain_exactly(email, untyped)
+    it 'finds email templates' do
+      expect(described_class.for_channel('email')).to contain_exactly(email)
     end
 
     it 'finds SMS templates' do
@@ -19,7 +18,7 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
 
   describe '.channel_counts' do
     it 'counts each channel and all templates' do
-      expect(described_class.channel_counts).to eq('email' => 2, 'sms' => 1, 'all' => 3)
+      expect(described_class.channel_counts).to eq('email' => 1, 'sms' => 1, 'all' => 2)
     end
   end
 
@@ -27,29 +26,33 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
     it 'leaves SMS templates out while SMS is disabled' do
       allow(Sincerely).to receive(:sms_enabled?).and_return(false)
 
-      expect(described_class.in_enabled_channels).to contain_exactly(email, untyped)
+      expect(described_class.in_enabled_channels).to contain_exactly(email)
     end
 
     it 'includes SMS templates while SMS is enabled' do
       allow(Sincerely).to receive(:sms_enabled?).and_return(true)
 
-      expect(described_class.in_enabled_channels).to contain_exactly(email, sms, untyped)
+      expect(described_class.in_enabled_channels).to contain_exactly(email, sms)
     end
   end
 
-  it 'treats a template saved without a type as email' do
-    expect(untyped.channel).to eq('email')
+  it 'cannot be saved itself, only its subclasses' do
+    template = described_class.new(name: 'Untyped')
+
+    expect(template).not_to be_valid
+    expect(template.errors.full_messages).to eq(["Type can't be blank"])
   end
 
-  it 'renders a template saved without a type with Liquid, as an email template' do
-    untyped.update!(html_content: '<p>Hi {{ name }}</p>')
+  it 'cannot be saved with itself as the type' do
+    template = described_class.new(name: 'Base', type: described_class.name)
 
-    expect(untyped.render(:html, 'template_data' => { 'name' => 'Ana' })).to eq('<p>Hi Ana</p>')
+    expect(template).not_to be_valid
+    expect(template.errors).to be_of_kind(:type, :exclusion)
   end
 
   describe '#sms?' do
     it 'is true only for SMS templates' do
-      expect([email, sms, untyped].map(&:sms?)).to eq([false, true, false])
+      expect([email, sms].map(&:sms?)).to eq([false, true])
     end
   end
 end

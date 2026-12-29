@@ -8,6 +8,7 @@ module Sincerely
       self.table_name = 'notification_templates'
 
       validates :name, presence: true
+      validates :type, presence: true, exclusion: { in: [name] }
 
       def render(content_type, options = {})
         content = public_send("#{content_type}_content") || ''
@@ -22,7 +23,7 @@ module Sincerely
       scope :for_channel, ->(*channels) { where(type: channels.flat_map { |channel| types_for(channel) }) }
       scope :in_enabled_channels, -> { for_channel(*enabled_channels) }
 
-      # Email unless a subclass says otherwise, so a row saved without a type still counts as email.
+      # Email unless a subclass says otherwise.
       def self.channel
         'email'
       end
@@ -40,10 +41,9 @@ module Sincerely
         Sincerely.sms_enabled? ? channels : channels - [SmsLiquidTemplate.channel]
       end
 
-      # The type column values of a channel's templates, nil included for the default channel.
+      # The type column values of a channel's templates.
       def self.types_for(channel)
-        types = [class_for_channel(channel).name]
-        channel == NotificationTemplate.channel ? types + [nil] : types
+        [class_for_channel(channel).name]
       end
 
       # Templates per channel, plus 'all'.
