@@ -10,6 +10,8 @@ module Sincerely
         'email'
       end
 
+      register_channel
+
       def renderer
         Sincerely::Renderers::Liquid
       end

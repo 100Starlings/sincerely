@@ -12,6 +12,12 @@ module Sincerely
         'sms'
       end
 
+      def self.channel_enabled?
+        Sincerely.sms_enabled?
+      end
+
+      register_channel
+
       def renderer
         Sincerely::Renderers::Liquid
       end

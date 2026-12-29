@@ -17,6 +17,18 @@ RSpec.describe Sincerely::Templates::NotificationTemplate do
     end
   end
 
+  describe '.class_for_channel' do
+    it 'returns the class registered for the channel' do
+      expect(described_class.class_for_channel('email')).to eq(Sincerely::Templates::EmailLiquidTemplate)
+      expect(described_class.class_for_channel('sms')).to eq(Sincerely::Templates::SmsLiquidTemplate)
+    end
+  end
+
+  it 'keeps a single channel registry, which no class can replace' do
+    expect(Sincerely::Templates::SmsLiquidTemplate.channel_classes).to equal(described_class.channel_classes)
+    expect(described_class).not_to respond_to(:channel_classes=)
+  end
+
   describe '.channel_counts' do
     it 'counts each channel the dashboard offers and all templates' do
       expect(described_class.channel_counts).to eq('email' => 1, 'sms' => 1, 'all' => 3)
