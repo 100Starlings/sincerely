@@ -726,6 +726,7 @@ code {
 .channel-tab-draft {
   width: 0.375rem;
   height: 0.375rem;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--primary);
 }
