@@ -225,7 +225,7 @@ RSpec.describe 'SMS delivery', type: :request do
     post '/sincerely/send', params: { template_id: template.id, recipients: "#{number},#{number},+447700900124",
                                       template_data: { name: 'Sam' } }
     expect(response.parsed_body).to include('sent' => 1, 'failed' => 1)
-    expect(response.body).to include('***0124')
+    expect(response.parsed_body['errors']).to eq([{ 'recipient' => '***0124', 'error' => 'SMS rejected (HTTP 400)' }])
   end
 
   context 'with production v1' do

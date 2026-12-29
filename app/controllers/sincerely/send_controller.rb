@@ -94,8 +94,14 @@ module Sincerely
       notification.deliver
       results[:sent] += 1
     rescue StandardError => e
+      # Not the message nor the recipient: an error's text can hold an email address.
       Rails.logger.error("Sincerely delivery failed for notification #{notification.id} (#{e.class})")
-      record_failure(results, recipient, 'Delivery failed')
+      record_failure(results, recipient, failure_message(e))
+    end
+
+    # Delivery errors are written for the user; any other error could expose internals.
+    def failure_message(error)
+      (error.message.presence if error.is_a?(DeliveryError)) || 'Delivery failed'
     end
 
     def record_failure(results, recipient, error)
