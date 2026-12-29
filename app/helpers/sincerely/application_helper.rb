@@ -11,12 +11,14 @@ module Sincerely
       Templates::NotificationTemplate.enabled_channels
     end
 
+    # An app's own template can be of a channel the dashboard doesn't know, such as push.
     def channel_label(channel)
-      CHANNELS.fetch(channel)[:label]
+      CHANNELS.dig(channel, :label) || channel.titleize
     end
 
     def channel_icon(channel)
-      inline_svg(CHANNELS.fetch(channel)[:icon])
+      icon = CHANNELS.dig(channel, :icon)
+      inline_svg(icon) if icon
     end
 
     def state_badge_class(state)

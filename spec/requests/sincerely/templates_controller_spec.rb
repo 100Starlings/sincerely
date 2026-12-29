@@ -95,6 +95,13 @@ RSpec.describe 'Sincerely::TemplatesController', type: :request do
         expect(response.body).to include('All (3)', 'Email (2)', 'SMS (1)', 'Legacy')
       end
 
+      it 'lists a template of a channel the dashboard does not offer' do
+        CustomPushTemplate.create!(name: 'Alert')
+        get '/sincerely/templates'
+
+        expect(response.body).to include('All (3)', 'Email (1)', 'SMS (1)', 'Alert', 'Push')
+      end
+
       it 'links the empty SMS tab to a new SMS template' do
         Sincerely::Templates::SmsLiquidTemplate.delete_all
         get '/sincerely/templates', params: { channel: 'sms' }
