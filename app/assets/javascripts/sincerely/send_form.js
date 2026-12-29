@@ -301,7 +301,7 @@
         // Set as properties, not in the HTML, so the values need no escaping.
         data.variables.forEach(v => {
           const input = document.getElementById(`var_${v}`);
-          if (input && values[v] !== undefined) input.value = values[v];
+          if (input && Object.hasOwn(values, v)) input.value = values[v];
         });
         templateVariables.style.display = 'block';
       } else {
