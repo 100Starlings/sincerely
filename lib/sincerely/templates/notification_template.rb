@@ -35,16 +35,18 @@ module Sincerely
           channel_classes.select { |_channel, template_class| template_class.channel_enabled? }.keys
         end
 
-        # The type column values of the channels' templates.
+        # The type column values of the channels' templates. Asks the classes of the saved templates,
+        # so an app's own subclasses count too, even when they are not loaded yet.
         def types_for(*channels)
-          channels.map { |channel| class_for_channel(channel).name }
+          unscoped.distinct.pluck(:type).compact_blank.select { |type| channels.include?(sti_class_for(type).channel) }
         end
 
         # Templates per channel, plus 'all'.
         def channel_counts
           counts = group(:type).count
-          channel_classes.keys.index_with { |channel| counts.slice(*types_for(channel)).values.sum }
-                         .merge('all' => counts.values.sum)
+          by_channel = Hash.new(0)
+          counts.each { |type, count| by_channel[sti_class_for(type).channel] += count if type.present? }
+          channel_classes.keys.index_with { |channel| by_channel[channel] }.merge('all' => counts.values.sum)
         end
 
         private

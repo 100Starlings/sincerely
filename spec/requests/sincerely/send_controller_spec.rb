@@ -13,6 +13,15 @@ RSpec.describe 'Sincerely::SendController', type: :request do
     )
   end
 
+  describe 'GET /sincerely/send' do
+    it "offers a template of the app's own class" do
+      CustomEmailTemplate.create!(name: 'Custom')
+      get '/sincerely/send'
+
+      expect(response.body).to include('<option data-channel="email" value="', 'Custom')
+    end
+  end
+
   describe 'POST /sincerely/send' do
     context 'when recipients exceed the limit' do
       let(:too_many_recipients) do
