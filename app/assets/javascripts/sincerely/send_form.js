@@ -45,6 +45,7 @@
     dot.className = 'channel-tab-draft';
     dot.setAttribute('role', 'img');
     dot.setAttribute('aria-label', 'has a draft');
+    dot.title = 'Has a draft';
     dot.hidden = true;
     tab.append(dot);
   });
