@@ -39,6 +39,16 @@
   // Kept in memory only: recipients are not stored in the browser.
   const drafts = {};
 
+  // A dot on the tabs of the channels that hold a draft, named for screen readers.
+  channelTabs.forEach(tab => {
+    const dot = document.createElement('span');
+    dot.className = 'channel-tab-draft';
+    dot.setAttribute('role', 'img');
+    dot.setAttribute('aria-label', 'has a draft');
+    dot.hidden = true;
+    tab.append(dot);
+  });
+
   function renderTemplateOptions(channel) {
     const prompt = new Option(CHANNEL_COPY[channel].prompt, '');
     const options = templateOptions.filter(option => option.dataset.channel === channel);
@@ -54,6 +64,18 @@
     // While the fields are loading, the values are still the ones waiting to fill them.
     const values = loadingVariables ? pendingValues : templateData();
     drafts[activeChannel] = { recipients: [...recipients], templateId: templateSelect.value, values };
+  }
+
+  function hasDraft(channel) {
+    const draft = drafts[channel];
+    return Boolean(draft && (draft.recipients.length || draft.templateId));
+  }
+
+  function markDrafts() {
+    channelTabs.forEach(tab => {
+      const channel = tab.dataset.channel;
+      tab.querySelector('.channel-tab-draft').hidden = channel === activeChannel || !hasDraft(channel);
+    });
   }
 
   // Email addresses and phone numbers do not mix, so each channel keeps its own recipients,
@@ -90,6 +112,7 @@
       templatePicker.sync();
       loadVariables(draft.templateId, draft.values);
     }
+    markDrafts();
     updateSendButton();
   }
 

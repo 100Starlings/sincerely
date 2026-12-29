@@ -722,6 +722,18 @@ code {
   cursor: not-allowed;
 }
 
+/* Shown on a channel that holds a draft while another one is open. */
+.channel-tab-draft {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.channel-tab-draft[hidden] {
+  display: none;
+}
+
 /* New template dropdown */
 .new-template-dropdown {
   position: relative;
