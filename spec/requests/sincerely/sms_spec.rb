@@ -68,6 +68,12 @@ RSpec.describe 'SMS delivery', type: :request do
       expect(request).to have_been_requested.once
       expect(notification.reload).to have_attributes(accepted_attributes)
     end
+
+    it 'does not send it through email' do
+      allow(Sincerely.config).to receive(:delivery_methods).and_return('email' => { 'delivery_system' => 'Invalid' })
+      notification.update!(notification_type: 'email')
+      expect { notification.deliver }.to raise_error(Sincerely::Error, /SMS template/)
+    end
   end
 
   it 'exposes text variables in the manual send form' do
