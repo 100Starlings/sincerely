@@ -731,10 +731,6 @@ code {
   background: var(--primary);
 }
 
-.channel-tab-draft[hidden] {
-  display: none;
-}
-
 /* New template dropdown */
 .new-template-dropdown {
   position: relative;
