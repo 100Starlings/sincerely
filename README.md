@@ -185,6 +185,64 @@ Notification.create(
 notification.deliver
 ```
 
+### Inline images
+
+An email notification can carry inline images (for example a logo) in `delivery_options[:attachments]`. Attachments belong to each notification, not to the template, so the image content is stored again in every notification that uses it.
+
+Each attachment is a hash:
+
+* `variable`: the template variable that receives the image's `cid:` URL
+* `filename`: the file name of the inline part
+* `mime_type`: the image type, for example `image/png`
+* `content`: the image data. For a binary file, store it base64-encoded, because the JSON column cannot hold raw bytes
+* `encoding`: set to `'base64'` when `content` is base64-encoded, so it is not encoded a second time. Omit it for text content such as an SVG string
+
+The template uses the variable as the image source:
+
+```html
+<img src="{{ logo }}">
+```
+
+A full example:
+
+```ruby
+require 'base64'
+
+template = Sincerely::Templates::EmailLiquidTemplate.create(
+  name: 'welcome',
+  subject: 'Welcome',
+  sender: 'john.doe@gmail.com',
+  html_content: '<img src="{{ logo }}"><p>hi {{ name }}</p>',
+  text_content: 'hi {{ name }}'
+)
+
+notification = Notification.create(
+  recipient: 'jane.doe@gmail.com',
+  notification_type: 'email',
+  template: template,
+  delivery_options: {
+    template_data: { name: 'Jane Doe' },
+    attachments: [
+      {
+        variable: 'logo',
+        filename: 'logo.png',
+        mime_type: 'image/png',
+        encoding: 'base64',
+        content: Base64.strict_encode64(File.binread('logo.png'))
+      }
+    ]
+  }
+)
+
+notification.deliver
+```
+
+Current limitations:
+
+* Only inline images are supported; downloadable attachments are not.
+* The Send page cannot add attachments; they can only be set in code, as above.
+* The content is stored again in every notification, and the provider's message size limit applies to the whole email.
+* SMS notifications reject attachments.
 `deliver` raises when the delivery system cannot send the notification. With Mailjet and SMS the error tells whether it is worth retrying:
 * `Sincerely::DeliveryError::Permanent`: it would fail again, for example an invalid address, rejected credentials or an invalid `api_url`. Mailjet may also have accepted the message without returning its id; it is permanent too, so the email is not sent twice. With SMS, it is raised when Webex Connect rejects the message (`SmsImiConnect::Rejected`), when the configuration or the message is invalid, and when the submission could not be confirmed (`SmsImiConnect::Unconfirmed`), network errors and provider outages included, as the SMS may already have been queued
 * `Sincerely::DeliveryError::Transient`: it may succeed later, for example a rate limit, a Mailjet outage or a network error. With SMS, only a rate limit (`SmsImiConnect::RateLimited`)
