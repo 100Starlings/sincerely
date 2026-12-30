@@ -3,22 +3,61 @@
   <p class="page-subtitle">Manage notification templates</p>
 </div>
 
-<div class="card">
+<div class="card card--overflow-visible">
   <div class="card-header">
-    <h2 class="card-title">All Templates</h2>
+    <div class="card-header-group">
+      <h2 class="card-title">All Templates</h2>
+      <% if Sincerely.sms_enabled? %>
+        <nav class="channel-tabs" aria-label="Filter by channel">
+          <a href="<%= templates_path %>" class="channel-tab<%= ' active' unless @channel %>">
+            All (<%= @channel_counts['all'] %>)
+          </a>
+          <% available_channels.each do |channel| %>
+            <a href="<%= templates_path(channel:) %>" class="channel-tab<%= ' active' if @channel == channel %>">
+              <%= channel_icon(channel) %>
+              <%= channel_label(channel) %> (<%= @channel_counts[channel] %>)
+            </a>
+          <% end %>
+        </nav>
+      <% end %>
+    </div>
     <% if Sincerely.sms_enabled? %>
-      <a href="<%= new_template_path(channel: 'sms') %>" class="btn btn-primary">New SMS Template</a>
+      <div class="new-template-dropdown" data-dropdown>
+        <button type="button" class="btn btn-primary" data-dropdown-toggle aria-haspopup="true" aria-expanded="false">
+          <%= inline_svg 'sincerely/plus' %>
+          New Template
+          <%= inline_svg 'sincerely/chevron_down' %>
+        </button>
+        <div class="new-template-menu floating-menu">
+          <a href="<%= new_template_path %>" class="new-template-item">
+            <%= channel_icon('email') %>
+            <span>
+              <span class="new-template-item-title">Email Template</span>
+              <span class="new-template-item-description">Create rich text or HTML emails</span>
+            </span>
+          </a>
+          <a href="<%= new_template_path(channel: 'sms') %>" class="new-template-item">
+            <%= channel_icon('sms') %>
+            <span>
+              <span class="new-template-item-title">SMS Template</span>
+              <span class="new-template-item-description">Create short text messages</span>
+            </span>
+          </a>
+        </div>
+      </div>
+    <% else %>
+      <a href="<%= new_template_path %>" class="btn btn-primary">
+        <%= inline_svg 'sincerely/plus' %>
+        New Template
+      </a>
     <% end %>
-    <a href="<%= new_template_path %>" class="btn btn-primary">
-      <%= inline_svg 'sincerely/plus' %>
-      New Template
-    </a>
   </div>
   <div class="table-wrapper">
     <table>
       <thead>
         <tr>
           <th>Name</th>
+          <th>Type</th>
           <th>Subject</th>
           <th>Sender</th>
           <th>Created</th>
@@ -28,9 +67,13 @@
       <tbody>
         <% @templates.each do |template| %>
           <tr>
+            <% sms = template.sms? %>
             <td><strong><%= template.name %></strong></td>
-            <td><%= template.is_a?(Sincerely::Templates::SmsLiquidTemplate) ? 'SMS' : truncate(template.subject, length: 50) %></td>
-            <td><%= truncate(template.sender, length: 30) %></td>
+            <td>
+              <%= render 'sincerely/shared/channel_badge', channel: template.channel %>
+            </td>
+            <td><%= sms ? '—' : truncate(template.subject, length: 50) %></td>
+            <td><%= sms ? '—' : truncate(template.sender, length: 30) %></td>
             <td><%= template.created_at.strftime('%b %d, %Y') %></td>
             <td class="actions-cell">
               <a href="<%= template_path(template) %>" class="btn-icon" title="View">
@@ -44,7 +87,7 @@
         <% end %>
         <% if @templates.empty? %>
           <tr>
-            <td colspan="5" class="empty-state">No templates found. <a href="<%= new_template_path %>">Create one</a></td>
+            <td colspan="6" class="empty-state">No templates found. <a href="<%= new_template_path(channel: @channel) %>">Create one</a></td>
           </tr>
         <% end %>
       </tbody>

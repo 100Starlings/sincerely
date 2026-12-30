@@ -3,6 +3,10 @@
 require 'spec_helper'
 
 RSpec.describe Sincerely::Templates::EmailLiquidTemplate do
+  it 'belongs to the email channel' do
+    expect(described_class.new.channel).to eq('email')
+  end
+
   describe 'validations' do
     subject(:model) { described_class.new(**attributes) }
 

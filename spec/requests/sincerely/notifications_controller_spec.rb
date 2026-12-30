@@ -86,6 +86,12 @@ RSpec.describe 'Sincerely::NotificationsController', type: :request do
         expect(response.body).not_to include('bounced@example.com')
       end
 
+      it 'keeps the chosen status selected' do
+        get '/sincerely/notifications', params: { status: 'delivered' }
+
+        expect(response.body).to include('<option value="delivered" selected>')
+      end
+
       it 'filters by recipient' do
         get '/sincerely/notifications', params: { recipient: 'delivered' }
 
@@ -183,6 +189,12 @@ RSpec.describe 'Sincerely::NotificationsController', type: :request do
       expect(response.body).to include('<code>msg-show-123</code>')
       expect(response.body).to include('<span class="badge badge-delivered">Delivered</span>')
       expect(response.body).to include(notification.created_at.strftime('%b %d, %Y %H:%M:%S'))
+    end
+
+    it 'shows the type as plain text' do
+      get "/sincerely/notifications/#{notification.id}"
+
+      expect(response.body).to include('<span class="detail-value">email</span>')
     end
 
     it 'does not display an error without an error message' do
