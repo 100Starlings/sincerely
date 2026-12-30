@@ -83,7 +83,7 @@ module Sincerely
 
       def build_payload
         template = notification.template # read again: the lock in claim reloads the notification
-        unless notification.notification_type == 'sms' && template.is_a?(Templates::SmsLiquidTemplate)
+        unless notification.notification_type == 'sms' && template&.sms?
           raise DeliveryError::Permanent, 'SMS template required'
         end
         raise DeliveryError::Permanent, 'Missing SMS API key' if options[:api_key].blank?

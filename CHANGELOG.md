@@ -15,10 +15,16 @@ All notable changes to this project will be documented in this file.
 - The generated `sincerely.yml` shows the Mailjet configuration, commented out.
 - `Sincerely::DeliveryError::Permanent` and `Sincerely::DeliveryError::Transient`, raised by delivery systems so the app can tell a failed delivery that is worth retrying from one that is not. Both expose the provider's HTTP `status`, when there is one. The SMS errors follow it: `RateLimited` is transient; `Rejected`, configuration and validation errors are permanent, and so is `Unconfirmed`, as retrying it could send the SMS twice.
 - `Sincerely::DeliverySystems::Base`, the class the SES, Mailjet and SMS delivery systems build on. A custom adapter can subclass it, setting `DELIVERY_SYSTEM` and implementing `send_message`.
+- The **Templates** page has **All**, **Email** and **SMS** tabs with their counts, filtering with `?channel=`, and a **Type** column. A single **New Template** menu offers an email or an SMS template.
+- The **Send** page has **Email** and **SMS** tabs. The tab chooses the channel: it filters the templates and adapts the recipients field, the notice and the button. The sandbox warning shows only on the **SMS** tab. Each tab keeps its own draft of recipients, template and variable values while the page is open, and a dot marks the tab that holds one.
+- `EmailLiquidTemplate` and `SmsLiquidTemplate` tell their channel, `'email'` or `'sms'`, with `.channel` and `#channel`.
 - The notification page shows the notification's `error_message`, the reason it failed.
 - The send page lists the failed recipients with the reason, when the delivery system raises a `Sincerely::DeliveryError`. Any other error still shows as `Delivery failed`. SMS numbers are masked.
 
 ### Changed
+- **Breaking**: `NotificationTemplate` can't be saved itself, only its subclasses: a template without a `type` is invalid. Existing ones need a type, or the dashboard's **Templates** page raises (see [Upgrading](README.md#upgrading)).
+- **Breaking**: a template class that inherits directly from `NotificationTemplate` must implement `self.channel`, or the dashboard's **Templates** and **Send** pages raise once one of its templates is saved (see [Upgrading](README.md#upgrading)).
+- The dashboard's template picker and the **Status**, **Template** and **Type** filters use a styled dropdown that looks the same in every browser. The **Notifications** filter card is titled **Filters**, like the other pages.
 - Open, click and complaint events also move a notification out of `accepted`: they imply the email was delivered, and the delivery event may arrive late or not be published at all. A complaint received that way now records its reason and instruments `delivery_failed.sincerely`.
 - The SES webhook logs the SNS payload at debug level instead of info, as it holds recipients' email addresses and IPs.
 - `Sincerely::Mixins::NotificationModel` and `Sincerely::Mixins::Webhooks::AwsSesEvents` define their methods in the concern instead of its `included` block, so the including model or controller can override them and call `super`.
@@ -32,6 +38,8 @@ All notable changes to this project will be documented in this file.
 - `delivery_options_hash` stringifies nested keys, so attachments added to `delivery_options` in place with symbol keys no longer break the delivery.
 - Text values in `sincerely.yml` are kept as written. An all-digit credential became a number, one with a comma an array, and `true` or `no` a boolean, so a webhook password like those never matched. Read credentials with `.to_json`, as YAML converts unquoted values too.
 - An SES bounce event without `bouncedRecipients` no longer raises: its bounce type and subtype become the reason.
+- The notification page shows the **Type** in the same font as the other details.
+- The **Status** filter on **Notifications** keeps the chosen status selected after filtering.
 
 ## [2.0.0] - 2026-12-18
 

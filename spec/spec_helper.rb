@@ -11,6 +11,7 @@ require 'webmock/rspec'
 
 require 'support/database_config'
 require 'support/notification'
+require 'support/custom_templates'
 require 'support/sincerely/delivery_event'
 require 'support/sincerely/engagement_event'
 require 'support/shared_examples/processed_delivery_events'

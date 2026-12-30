@@ -2,6 +2,25 @@
 
 module Sincerely
   module ApplicationHelper
+    CHANNELS = {
+      'email' => { label: 'Email', icon: 'sincerely/mail' },
+      'sms' => { label: 'SMS', icon: 'sincerely/message' }
+    }.freeze
+
+    def available_channels
+      Templates::NotificationTemplate.enabled_channels
+    end
+
+    # An app's own template can be of a channel the dashboard doesn't know, such as push.
+    def channel_label(channel)
+      CHANNELS.dig(channel, :label) || channel.titleize
+    end
+
+    def channel_icon(channel)
+      icon = CHANNELS.dig(channel, :icon)
+      inline_svg(icon) if icon
+    end
+
     def state_badge_class(state)
       case state.to_s
       when 'draft' then 'badge-draft'
